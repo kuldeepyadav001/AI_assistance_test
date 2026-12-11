@@ -39,7 +39,42 @@ const formatTimestamp = (value) => {
   return Number.isNaN(date.getTime()) ? "Time unavailable" : date.toLocaleString();
 };
 
-function NotesDialog({ lead, onClose, onSaved }) {
+function LoginForm({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSubmitting(true);
+    try {
+      await onLogin({ email, password });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return <main className="login-shell">
+    <section className="login-card">
+      <div className="brand login-brand"><span className="brand-mark">L</span><span>LeadDesk</span></div>
+      <p className="eyebrow">SALES WORKSPACE</p>
+      <h1>Sign in</h1>
+      <p className="muted login-description">Use your seeded account to manage leads.</p>
+      <form className="login-form" onSubmit={submit}>
+        <label>Email<input type="email" value={email} onChange={event => setEmail(event.target.value)} autoComplete="username" required /></label>
+        <label>Password<input type="password" value={password} onChange={event => setPassword(event.target.value)} autoComplete="current-password" required /></label>
+        {error && <div className="error" role="alert">{error}</div>}
+        <button className="primary" type="submit" disabled={submitting}>{submitting ? "Signing in..." : "Sign in"}</button>
+      </form>
+    </section>
+  </main>;
+}
+
+function NotesDialog({ lead, token, onClose, onSaved }) {
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -58,7 +93,7 @@ function NotesDialog({ lead, onClose, onSaved }) {
     setSaving(true);
     setError("");
     try {
-      const updatedLead = await api.addNote(lead._id, noteText);
+      const updatedLead = await api.addNote(lead._id, noteText, token);
       await onSaved(updatedLead);
       setText("");
     } catch (err) {
@@ -93,6 +128,7 @@ function NotesDialog({ lead, onClose, onSaved }) {
 }
 
 export default function App() {
+  const [session, setSession] = useState(null);
   const [leads, setLeads] = useState([]);
   const [summary, setSummary] = useState({ total: 0, newLeads: 0, contacted: 0, qualified: 0, converted: 0, lost: 0, byStatus: [], bySource: [], conversionRate: 0 });
   const [search, setSearch] = useState("");
@@ -129,14 +165,14 @@ export default function App() {
     finally { setLoading(false); }
   }, [search, statusFilter, sourceFilter, page]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => { if (session?.token) refresh(); }, [refresh, session]);
 
   const save = async (form) => {
     const creating = !editing;
     setFormError("");
     try {
-      if (editing) await api.update(editing._id, form);
-      else await api.create(form);
+      if (editing) await api.update(editing._id, form, session.token);
+      else await api.create(form, session.token);
       setEditing(null);
       setShowForm(false);
       if (creating && page !== 1) {
@@ -150,20 +186,34 @@ export default function App() {
   const remove = async (id) => {
     if (!window.confirm("Delete this lead?")) return;
     try {
-      await api.remove(id);
+      await api.remove(id, session.token);
       if (leads.length === 1 && page > 1) setPage(currentPage => currentPage - 1);
       else await refresh();
     } catch (err) { setError(err.message); }
   };
 
   const changeStatus = async (lead, status) => {
-    try { await api.update(lead._id, { status }); await refresh(); }
+    try { await api.update(lead._id, { status }, session.token); await refresh(); }
     catch (err) { setError(err.message); }
   };
 
   const changeAssignee = async (lead, assignedTo) => {
-    try { await api.update(lead._id, { assignedTo }); await refresh(); }
+    try { await api.update(lead._id, { assignedTo }, session.token); await refresh(); }
     catch (err) { setError(err.message); }
+  };
+
+  const handleLogin = async (credentials) => {
+    const loggedInSession = await api.login(credentials);
+    setSession(loggedInSession);
+  };
+
+  const handleLogout = () => {
+    setSession(null);
+    setActiveNotesLead(null);
+    setEditing(null);
+    setShowForm(false);
+    setError("");
+    setFormError("");
   };
 
   const handleNoteSaved = async (updatedLead) => {
@@ -174,6 +224,8 @@ export default function App() {
   const firstResult = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const lastResult = Math.min(page * PAGE_SIZE, total);
 
+  if (!session?.token) return <LoginForm onLogin={handleLogin} />;
+
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">L</span><span>LeadDesk</span></div>
@@ -182,10 +234,10 @@ export default function App() {
       <div className="nav-item">◎ <span>Leads</span></div>
       <div className="nav-item">◷ <span>Activities</span></div>
       <div className="nav-item">⚙ <span>Settings</span></div>
-      <div className="sidebar-bottom"><div className="avatar">AD</div><div><strong>Alex Davis</strong><small>Sales Manager</small></div></div>
+      <div className="sidebar-bottom"><div className="avatar">LD</div><div><strong>{session.user.email}</strong><small>Authenticated user</small></div></div>
     </aside>
     <main className="main">
-      <header className="topbar"><div><span className="breadcrumb">Workspace /</span> Overview</div><div className="top-right"><span className="online-dot"></span> Demo workspace <div className="avatar small">AD</div></div></header>
+      <header className="topbar"><div><span className="breadcrumb">Workspace /</span> Overview</div><div className="top-right"><span className="online-dot"></span><span>{session.user.email}</span><button className="secondary sign-out" type="button" onClick={handleLogout}>Sign out</button></div></header>
       <section className="content">
         <div className="page-heading"><div><p className="eyebrow">SALES WORKSPACE</p><h1>Lead overview</h1><p className="muted">Track, manage, and convert your prospects.</p></div><button className="primary" onClick={() => { setEditing(null); setFormError(""); setShowForm(true); }}>＋ Add lead</button></div>
         <div className="stats-grid">
@@ -239,7 +291,7 @@ export default function App() {
             </div>
           </div>
         </section>
-        {activeNotesLead && <NotesDialog lead={activeNotesLead} onClose={() => setActiveNotesLead(null)} onSaved={handleNoteSaved} />}
+        {activeNotesLead && <NotesDialog lead={activeNotesLead} token={session.token} onClose={() => setActiveNotesLead(null)} onSaved={handleNoteSaved} />}
       </section>
     </main>
   </div>;

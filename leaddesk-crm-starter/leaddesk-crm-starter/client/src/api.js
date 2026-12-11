@@ -1,11 +1,16 @@
 const DEFAULT_PAGE_SIZE = 10;
 
 const request = async (path, options = {}) => {
+  const { token, headers = {}, ...fetchOptions } = options;
   const response = await fetch(`/api${path}`, {
-    headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-    ...options
+    ...fetchOptions,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers
+    }
   });
-  const data = await response.json().catch(() => ({}));
+  const data = (await response.json().catch(() => ({}))) || {};
   if (!response.ok) {
     const detailEntries = Array.isArray(data.details) ? data.details : [];
     const details = detailEntries.map(detail => `${detail.field}: ${detail.message}`).join(" ");
@@ -15,12 +20,17 @@ const request = async (path, options = {}) => {
         ? details
         : `${message} ${details}`
       : message;
-    throw new Error(displayMessage);
+    const error = new Error(displayMessage);
+    error.status = response.status;
+    error.code = data.code;
+    error.details = data.details;
+    throw error;
   }
   return data;
 };
 
 export const api = {
+  login: (credentials) => request("/auth/login", { method: "POST", body: JSON.stringify(credentials) }),
   summary: () => request("/leads/summary"),
   leads: ({ search = "", status = "", source = "", page = 1, limit = DEFAULT_PAGE_SIZE } = {}) => {
     const query = new URLSearchParams();
@@ -31,8 +41,8 @@ export const api = {
     query.set("limit", String(limit));
     return request(`/leads?${query.toString()}`);
   },
-  create: (payload) => request("/leads", { method: "POST", body: JSON.stringify(payload) }),
-  addNote: (id, text) => request(`/leads/${id}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
-  update: (id, payload) => request(`/leads/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
-  remove: (id) => request(`/leads/${id}`, { method: "DELETE" })
+  create: (payload, token) => request("/leads", { method: "POST", body: JSON.stringify(payload), token }),
+  addNote: (id, text, token) => request(`/leads/${id}/notes`, { method: "POST", body: JSON.stringify({ text }), token }),
+  update: (id, payload, token) => request(`/leads/${id}`, { method: "PATCH", body: JSON.stringify(payload), token }),
+  remove: (id, token) => request(`/leads/${id}`, { method: "DELETE", token })
 };

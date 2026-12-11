@@ -20,11 +20,18 @@ Set-Location .\server
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Edit `server/.env` and set `MONGODB_URI` to your Atlas connection string and a dedicated **test database** name. Keep `.env` private—never commit or paste the URI into chat. Then run:
+Edit your local `server/.env` before starting the server:
+
+- For local MongoDB, `MONGODB_URI` can use the default `mongodb://127.0.0.1:27017/leaddesk_crm`.
+- Set `JWT_SECRET` to a randomly generated value of at least 32 characters.
+- Set `SEED_USER_EMAIL` and a unique `SEED_USER_PASSWORD` of 12–72 bytes for the login account.
+
+Keep the real `.env` private—never commit it or paste secrets into chat. Then run:
 
 ```powershell
 npm ci
 npm test
+npm run seed:user
 npm run dev
 ```
 
@@ -40,7 +47,7 @@ npm run dev
 
 Frontend: `http://localhost:5173`. The Vite development server proxies `/api` requests to the backend.
 
-**Seed warning:** `npm run seed` deletes every lead in the configured database before inserting samples. Do not run it against an Atlas database containing any data you want to keep; create test leads through the UI instead.
+**Seed warning:** `npm run seed` deletes every lead in the configured database before inserting samples. Use it only with disposable test data. `npm run seed:user` upserts the configured login account and does not delete leads.
 
 ## Existing functionality
 - View dashboard analytics grouped by lead status and source, including conversion rate
@@ -54,7 +61,8 @@ Frontend: `http://localhost:5173`. The Vite development server proxies `/api` re
 - Add timestamped lead notes in an oldest-first activity timeline
 - Filter by lead status and source, combined with text search
 - Browse filtered results with server-side pagination
-- Seed sample leads
+- Sign in with a seeded account; require a bearer token for lead mutations
+- Seed sample leads and login accounts
 
 ## Leads API: filtering and pagination
 
@@ -94,8 +102,14 @@ Lead creation trims and lowercases email addresses, checks for an existing email
 
 Lead creation and updates validate trimmed name, email, and company values; email format and length; allowed status and source values; optional phone length; and assignee names. API errors use a consistent JSON shape: `{ "code": "VALIDATION_ERROR", "message": "...", "details": [{ "field": "email", "message": "..." }] }`. `details` is included when field-specific feedback is available. The client displays these details near the form or action that failed.
 
+## Authentication and token handling
+
+`POST /api/auth/login` accepts `{ "email": "...", "password": "..." }` and returns a one-hour HS256 bearer token. Seed a login account with `SEED_USER_EMAIL` and `SEED_USER_PASSWORD` in your private `server/.env`, then run `npm run seed:user`; that command hashes the password with bcrypt and does not touch lead records. The server requires `JWT_SECRET` from the environment (at least 32 characters); no credential or signing secret is hard-coded.
+
+Lead `POST`, `PATCH`, and `DELETE` routes—including adding a note—require `Authorization: Bearer <token>`. Read-only lead and summary routes remain public in this exercise. The client keeps the token in React memory rather than local storage, so reloading the page signs you out. A memory-held token is still accessible to scripts running in the page, and stateless JWTs cannot be revoked early by this sample app; the one-hour expiry limits that window. A production system should use HTTPS, rate limiting, a revocation/refresh strategy, and carefully evaluated secure `HttpOnly`/`SameSite` cookie handling with CSRF protection.
+
 ## Suggested interview task
 Give students the `TASKS.md` file separately or choose one task from it. Do not tell them to implement every task in a single prompt.
 
 ## Important
-This is an educational starter, not production-ready software. It intentionally omits authentication, authorization, audit logging, rate limiting, comprehensive validation, and production deployment hardening. It includes a small unit suite for lead assignment, but no full database integration suite. Use only disposable test data; never use real customer data or production credentials.
+This is an educational starter, not production-ready software. It includes basic JWT authentication and input validation, but omits role-based permissions, audit logging, rate limiting, account recovery, token revocation, and production deployment hardening. The automated tests are unit-level and do not verify behavior against a live MongoDB instance. Use only disposable test data; never use real customer data or production credentials.
