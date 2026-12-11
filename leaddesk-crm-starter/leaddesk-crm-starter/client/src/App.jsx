@@ -3,7 +3,9 @@ import { api } from "./api.js";
 
 const emptyForm = { name: "", email: "", company: "", phone: "", source: "Website", status: "New" };
 const statuses = ["New", "Contacted", "Qualified", "Converted", "Lost"];
+const sources = ["Website", "Referral", "LinkedIn", "Event", "Other"];
 const assignees = ["Asha Sharma", "Rohan Mehta", "Priya Verma"];
+const PAGE_SIZE = 10;
 
 function LeadForm({ initial, onSave, onCancel }) {
   const [form, setForm] = useState(initial || emptyForm);
@@ -21,7 +23,7 @@ function LeadForm({ initial, onSave, onCancel }) {
       <label>Company<input name="company" value={form.company} onChange={change} required /></label>
       <label>Phone<input name="phone" value={form.phone || ""} onChange={change} /></label>
       <label>Source<select name="source" value={form.source} onChange={change}>
-        {["Website", "Referral", "LinkedIn", "Event", "Other"].map(x => <option key={x}>{x}</option>)}
+        {sources.map(x => <option key={x}>{x}</option>)}
       </select></label>
       <label>Status<select name="status" value={form.status} onChange={change}>
         {statuses.map(x => <option key={x}>{x}</option>)}
@@ -35,6 +37,11 @@ export default function App() {
   const [leads, setLeads] = useState([]);
   const [summary, setSummary] = useState({ total: 0, newLeads: 0, contacted: 0, qualified: 0, converted: 0, lost: 0 });
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [sourceFilter, setSourceFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [editing, setEditing] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
@@ -44,27 +51,47 @@ export default function App() {
     setLoading(true);
     setError("");
     try {
-      const [leadData, summaryData] = await Promise.all([api.leads(search), api.summary()]);
-      setLeads(leadData);
+      const [leadData, summaryData] = await Promise.all([
+        api.leads({ search, status: statusFilter, source: sourceFilter, page, limit: PAGE_SIZE }),
+        api.summary()
+      ]);
       setSummary(summaryData);
+      setTotal(leadData.total);
+      setTotalPages(leadData.totalPages);
+
+      if ((leadData.totalPages > 0 && page > leadData.totalPages) || (leadData.totalPages === 0 && page > 1)) {
+        setPage(leadData.totalPages > 0 ? leadData.totalPages : 1);
+        return;
+      }
+      setLeads(leadData.items);
     } catch (err) { setError(err.message); }
     finally { setLoading(false); }
-  }, [search]);
+  }, [search, statusFilter, sourceFilter, page]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
   const save = async (form) => {
+    const creating = !editing;
     try {
       if (editing) await api.update(editing._id, form);
       else await api.create(form);
-      setEditing(null); setShowForm(false); await refresh();
+      setEditing(null);
+      setShowForm(false);
+      if (creating && page !== 1) {
+        setPage(1);
+        return;
+      }
+      await refresh();
     } catch (err) { setError(err.message); }
   };
 
   const remove = async (id) => {
     if (!window.confirm("Delete this lead?")) return;
-    try { await api.remove(id); await refresh(); }
-    catch (err) { setError(err.message); }
+    try {
+      await api.remove(id);
+      if (leads.length === 1 && page > 1) setPage(currentPage => currentPage - 1);
+      else await refresh();
+    } catch (err) { setError(err.message); }
   };
 
   const changeStatus = async (lead, status) => {
@@ -76,6 +103,9 @@ export default function App() {
     try { await api.update(lead._id, { assignedTo }); await refresh(); }
     catch (err) { setError(err.message); }
   };
+
+  const firstResult = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
+  const lastResult = Math.min(page * PAGE_SIZE, total);
 
   return <div className="app-shell">
     <aside className="sidebar">
@@ -99,23 +129,43 @@ export default function App() {
         </div>
         {showForm && <section className="panel form-panel"><div className="panel-heading"><h2>{editing ? "Edit lead" : "Create a lead"}</h2></div><LeadForm initial={editing} onSave={save} onCancel={() => { setShowForm(false); setEditing(null); }} /></section>}
         <section className="panel">
-          <div className="panel-heading"><div><h2>All leads</h2><p className="muted">A view of prospects in your pipeline.</p></div><div className="search-wrap"><span>⌕</span><input placeholder="Search name, email or company..." value={search} onChange={e => setSearch(e.target.value)} /></div></div>
+          <div className="panel-heading">
+            <div><h2>All leads</h2><p className="muted">Filter and search prospects in your pipeline.</p></div>
+            <div className="lead-filters">
+              <div className="search-wrap"><span aria-hidden="true">⌕</span><input aria-label="Search leads by name, email or company" placeholder="Search name, email or company..." value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} /></div>
+              <select className="filter-select" aria-label="Filter leads by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setPage(1); }}>
+                <option value="">All statuses</option>
+                {statuses.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+              <select className="filter-select" aria-label="Filter leads by source" value={sourceFilter} onChange={event => { setSourceFilter(event.target.value); setPage(1); }}>
+                <option value="">All sources</option>
+                {sources.map(value => <option key={value} value={value}>{value}</option>)}
+              </select>
+            </div>
+          </div>
           {error && <div className="error">{error}</div>}
-          {loading ? <div className="empty">Loading leads...</div> : leads.length === 0 ? <div className="empty">No leads found. Try another search or add a lead.</div> :
+          {loading ? <div className="empty">Loading leads...</div> : leads.length === 0 ? <div className="empty">No leads found. Try adjusting your filters or add a lead.</div> :
             <div className="table-wrap"><table><thead><tr><th>CONTACT</th><th>COMPANY</th><th>ASSIGNEE</th><th>SOURCE</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead>
               <tbody>{leads.map(lead => <tr key={lead._id}>
                 <td><div className="contact"><div className="contact-avatar">{lead.name.split(" ").map(n => n[0]).slice(0,2).join("")}</div><div><strong>{lead.name}</strong><small>{lead.email}</small></div></div></td>
                 <td>{lead.company}</td>
-                <td><select className="assignee-select" aria-label={`Assign ${lead.name}`} value={lead.assignedTo || ""} onChange={e => changeAssignee(lead, e.target.value)}>
+                <td><select className="assignee-select" aria-label={`Assign ${lead.name}`} value={lead.assignedTo || ""} onChange={event => changeAssignee(lead, event.target.value)}>
                   <option value="" disabled>Unassigned</option>
                   {assignees.map(name => <option key={name} value={name}>{name}</option>)}
                 </select></td>
                 <td>{lead.source}</td>
-                <td><select className={`status-select status-${lead.status.toLowerCase()}`} value={lead.status} onChange={e => changeStatus(lead, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></td>
+                <td><select className={`status-select status-${lead.status.toLowerCase()}`} value={lead.status} onChange={event => changeStatus(lead, event.target.value)}>{statuses.map(value => <option key={value}>{value}</option>)}</select></td>
                 <td>{new Date(lead.createdAt).toLocaleDateString()}</td>
                 <td><div className="actions"><button onClick={() => { setEditing(lead); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button className="danger-text" onClick={() => remove(lead._id)}>Delete</button></div></td>
               </tr>)}</tbody></table></div>}
-          <div className="table-footer"><span>Showing {leads.length} lead{leads.length === 1 ? "" : "s"} (maximum 200)</span><span>Updated just now</span></div>
+          <div className="table-footer">
+            <span aria-live="polite">{loading ? "Loading results..." : `Showing ${firstResult}–${lastResult} of ${total} lead${total === 1 ? "" : "s"}`}</span>
+            <div className="pagination-controls">
+              <button className="secondary" type="button" disabled={loading || page <= 1} onClick={() => setPage(currentPage => Math.max(1, currentPage - 1))}>Previous</button>
+              <span className="page-indicator">Page {page} of {Math.max(totalPages, 1)}</span>
+              <button className="secondary" type="button" disabled={loading || totalPages === 0 || page >= totalPages} onClick={() => setPage(currentPage => currentPage + 1)}>Next</button>
+            </div>
+          </div>
         </section>
       </section>
     </main>

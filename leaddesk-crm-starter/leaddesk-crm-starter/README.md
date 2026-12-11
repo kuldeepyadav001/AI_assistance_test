@@ -51,7 +51,31 @@ Frontend: `http://localhost:5173`. The Vite development server proxies `/api` re
 - Delete a lead
 - Change lead status
 - Assign and reassign a lead to a sales representative
+- Filter by lead status and source, combined with text search
+- Browse filtered results with server-side pagination
 - Seed sample leads
+
+## Leads API: filtering and pagination
+
+`GET /api/leads` accepts optional `status`, `source`, and `search` filters, plus `page` and `limit` pagination parameters. Filters can be combined. Search matches lead name, email, or company, case-insensitively.
+
+```text
+GET /api/leads?status=Qualified&source=Referral&search=acme&page=2&limit=10
+```
+
+`page` defaults to `1`; `limit` defaults to `10` and may be at most `100`. Status and source must match the values in the lead schema. Invalid filters or pagination values return HTTP 400. Results are ordered newest first.
+
+The response includes the matching page and counts across the full filtered result set:
+
+```json
+{
+  "items": [],
+  "page": 2,
+  "limit": 10,
+  "total": 23,
+  "totalPages": 3
+}
+```
 
 ## Suggested interview task
 Give students the `TASKS.md` file separately or choose one task from it. Do not tell them to implement every task in a single prompt.
