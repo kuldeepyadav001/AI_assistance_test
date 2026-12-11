@@ -35,15 +35,30 @@ const readOptionalEnum = (value, allowedValues, label) => {
 };
 
 export const getLeadSummary = asyncHandler(async (_req, res) => {
-  const [total, converted, newLeads, contacted, qualified, lost] = await Promise.all([
+  const [total, statusRows, sourceRows] = await Promise.all([
     Lead.countDocuments(),
-    Lead.countDocuments({ status: "Converted" }),
-    Lead.countDocuments({ status: "New" }),
-    Lead.countDocuments({ status: "Contacted" }),
-    Lead.countDocuments({ status: "Qualified" }),
-    Lead.countDocuments({ status: "Lost" })
+    Lead.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Lead.aggregate([{ $group: { _id: "$source", count: { $sum: 1 } } }])
   ]);
-  res.json({ total, converted, newLeads, contacted, qualified, lost });
+
+  const statusCounts = new Map(statusRows.map(({ _id, count }) => [_id, count]));
+  const sourceCounts = new Map(sourceRows.map(({ _id, count }) => [_id, count]));
+  const byStatus = LEAD_STATUSES.map(status => ({ status, count: statusCounts.get(status) || 0 }));
+  const bySource = LEAD_SOURCES.map(source => ({ source, count: sourceCounts.get(source) || 0 }));
+  const converted = statusCounts.get("Converted") || 0;
+  const conversionRate = total === 0 ? 0 : (converted / total) * 100;
+
+  res.json({
+    total,
+    converted,
+    newLeads: statusCounts.get("New") || 0,
+    contacted: statusCounts.get("Contacted") || 0,
+    qualified: statusCounts.get("Qualified") || 0,
+    lost: statusCounts.get("Lost") || 0,
+    byStatus,
+    bySource,
+    conversionRate
+  });
 });
 
 export const getLeads = asyncHandler(async (req, res) => {

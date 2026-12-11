@@ -93,7 +93,7 @@ function NotesDialog({ lead, onClose, onSaved }) {
 
 export default function App() {
   const [leads, setLeads] = useState([]);
-  const [summary, setSummary] = useState({ total: 0, newLeads: 0, contacted: 0, qualified: 0, converted: 0, lost: 0 });
+  const [summary, setSummary] = useState({ total: 0, newLeads: 0, contacted: 0, qualified: 0, converted: 0, lost: 0, byStatus: [], bySource: [], conversionRate: 0 });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [sourceFilter, setSourceFilter] = useState("");
@@ -190,6 +190,11 @@ export default function App() {
           <Stat title="New" value={summary.newLeads} note="Awaiting outreach" />
           <Stat title="Contacted" value={summary.contacted} note="Engagement started" />
           <Stat title="Converted" value={summary.converted} note="Successfully closed" />
+          <Stat title="Conversion rate" value={`${Number(summary.conversionRate || 0).toFixed(1)}%`} note="Converted / total leads" />
+        </div>
+        <div className="analytics-grid">
+          <AnalyticsPanel title="Leads by status" groups={summary.byStatus} total={summary.total} />
+          <AnalyticsPanel title="Leads by source" groups={summary.bySource} total={summary.total} />
         </div>
         {showForm && <section className="panel form-panel"><div className="panel-heading"><h2>{editing ? "Edit lead" : "Create a lead"}</h2></div><LeadForm initial={editing} onSave={save} onCancel={() => { setShowForm(false); setEditing(null); }} /></section>}
         <section className="panel">
@@ -239,4 +244,19 @@ export default function App() {
 
 function Stat({ title, value, note }) {
   return <div className="stat-card"><div className="stat-top"><span>{title}</span><span className="stat-icon">↗</span></div><strong>{value}</strong><small>{note}</small></div>;
+}
+
+function AnalyticsPanel({ title, groups = [], total }) {
+  return <section className="panel analytics-panel">
+    <div className="panel-heading"><div><h2>{title}</h2><p className="muted">Distribution across all leads.</p></div></div>
+    {total === 0 ? <div className="analytics-empty"><strong>No lead data yet</strong><span>Create a lead to see this breakdown.</span></div> :
+      <div className="analytics-list">{groups.map(group => {
+        const label = group.status || group.source;
+        const percentage = Math.min((group.count / total) * 100, 100);
+        return <div className="analytics-item" key={label}>
+          <div className="analytics-item-heading"><span>{label}</span><strong>{group.count}</strong></div>
+          <div className="analytics-track" aria-hidden="true"><span style={{ width: `${percentage}%` }} /></div>
+        </div>;
+      })}</div>}
+  </section>;
 }

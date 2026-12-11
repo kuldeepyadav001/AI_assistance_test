@@ -43,7 +43,7 @@ Frontend: `http://localhost:5173`. The Vite development server proxies `/api` re
 **Seed warning:** `npm run seed` deletes every lead in the configured database before inserting samples. Do not run it against an Atlas database containing any data you want to keep; create test leads through the UI instead.
 
 ## Existing functionality
-- View CRM dashboard summary
+- View dashboard analytics grouped by lead status and source, including conversion rate
 - List leads
 - Search leads by name, email, or company
 - Create a lead
@@ -85,6 +85,10 @@ The response includes the matching page and counts across the full filtered resu
 ## Duplicate lead emails
 
 Lead creation trims and lowercases email addresses, checks for an existing email case-insensitively, and returns HTTP 409 with a useful message when one is found. This application-level check supports a friendly response, but simultaneous requests can both pass the check. A unique database index is the atomic protection against that race; it should use normalized email values (or a case-insensitive collation), and existing duplicates must be resolved before creating it. This exercise uses the application check and does not create a database index.
+
+## Dashboard analytics
+
+`GET /api/leads/summary` returns the existing headline counts plus `byStatus` and `bySource` arrays of `{ status/source, count }`, and a `conversionRate` percentage calculated by the server as `converted / total * 100`. With no leads, the rate is `0` and the dashboard shows an empty-state message instead of a chart with misleading values.
 
 ## Suggested interview task
 Give students the `TASKS.md` file separately or choose one task from it. Do not tell them to implement every task in a single prompt.
