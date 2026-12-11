@@ -68,10 +68,7 @@ test("new lead emails are trimmed and lowercased before storage", async () => {
     assert.deepEqual(createPayload, {
       name: "Taylor Example",
       email: "taylor@example.com",
-      company: "Example Co",
-      phone: undefined,
-      source: undefined,
-      status: undefined
+      company: "Example Co"
     });
     assert.equal(response.body, createdLead);
   } finally {

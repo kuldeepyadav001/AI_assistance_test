@@ -7,7 +7,7 @@ const sources = ["Website", "Referral", "LinkedIn", "Event", "Other"];
 const assignees = ["Asha Sharma", "Rohan Mehta", "Priya Verma"];
 const PAGE_SIZE = 10;
 
-function LeadForm({ initial, onSave, onCancel }) {
+function LeadForm({ initial, onSave, onCancel, error }) {
   const [form, setForm] = useState(initial || emptyForm);
   const [saving, setSaving] = useState(false);
   const change = (event) => setForm({ ...form, [event.target.name]: event.target.value });
@@ -17,10 +17,11 @@ function LeadForm({ initial, onSave, onCancel }) {
     try { await onSave(form); } finally { setSaving(false); }
   };
   return <form className="lead-form" onSubmit={submit}>
+    {error && <div className="error form-error" role="alert">{error}</div>}
     <div className="form-grid">
-      <label>Full name<input name="name" value={form.name} onChange={change} required /></label>
-      <label>Email<input name="email" type="email" value={form.email} onChange={change} required /></label>
-      <label>Company<input name="company" value={form.company} onChange={change} required /></label>
+      <label>Full name<input name="name" value={form.name} onChange={change} required maxLength="120" /></label>
+      <label>Email<input name="email" type="email" value={form.email} onChange={change} required maxLength="254" /></label>
+      <label>Company<input name="company" value={form.company} onChange={change} required maxLength="120" /></label>
       <label>Phone<input name="phone" value={form.phone || ""} onChange={change} /></label>
       <label>Source<select name="source" value={form.source} onChange={change}>
         {sources.map(x => <option key={x}>{x}</option>)}
@@ -103,6 +104,7 @@ export default function App() {
   const [editing, setEditing] = useState(null);
   const [activeNotesLead, setActiveNotesLead] = useState(null);
   const [showForm, setShowForm] = useState(false);
+  const [formError, setFormError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -131,6 +133,7 @@ export default function App() {
 
   const save = async (form) => {
     const creating = !editing;
+    setFormError("");
     try {
       if (editing) await api.update(editing._id, form);
       else await api.create(form);
@@ -141,7 +144,7 @@ export default function App() {
         return;
       }
       await refresh();
-    } catch (err) { setError(err.message); }
+    } catch (err) { setFormError(err.message); }
   };
 
   const remove = async (id) => {
@@ -184,7 +187,7 @@ export default function App() {
     <main className="main">
       <header className="topbar"><div><span className="breadcrumb">Workspace /</span> Overview</div><div className="top-right"><span className="online-dot"></span> Demo workspace <div className="avatar small">AD</div></div></header>
       <section className="content">
-        <div className="page-heading"><div><p className="eyebrow">SALES WORKSPACE</p><h1>Lead overview</h1><p className="muted">Track, manage, and convert your prospects.</p></div><button className="primary" onClick={() => { setEditing(null); setShowForm(true); }}>＋ Add lead</button></div>
+        <div className="page-heading"><div><p className="eyebrow">SALES WORKSPACE</p><h1>Lead overview</h1><p className="muted">Track, manage, and convert your prospects.</p></div><button className="primary" onClick={() => { setEditing(null); setFormError(""); setShowForm(true); }}>＋ Add lead</button></div>
         <div className="stats-grid">
           <Stat title="Total leads" value={summary.total} note="Across all sources" />
           <Stat title="New" value={summary.newLeads} note="Awaiting outreach" />
@@ -196,7 +199,7 @@ export default function App() {
           <AnalyticsPanel title="Leads by status" groups={summary.byStatus} total={summary.total} />
           <AnalyticsPanel title="Leads by source" groups={summary.bySource} total={summary.total} />
         </div>
-        {showForm && <section className="panel form-panel"><div className="panel-heading"><h2>{editing ? "Edit lead" : "Create a lead"}</h2></div><LeadForm initial={editing} onSave={save} onCancel={() => { setShowForm(false); setEditing(null); }} /></section>}
+        {showForm && <section className="panel form-panel"><div className="panel-heading"><h2>{editing ? "Edit lead" : "Create a lead"}</h2></div><LeadForm initial={editing} error={formError} onSave={save} onCancel={() => { setShowForm(false); setEditing(null); setFormError(""); }} /></section>}
         <section className="panel">
           <div className="panel-heading">
             <div><h2>All leads</h2><p className="muted">Filter and search prospects in your pipeline.</p></div>
@@ -212,7 +215,7 @@ export default function App() {
               </select>
             </div>
           </div>
-          {error && <div className="error">{error}</div>}
+          {error && <div className="error" role="alert">{error}</div>}
           {loading ? <div className="empty">Loading leads...</div> : leads.length === 0 ? <div className="empty">No leads found. Try adjusting your filters or add a lead.</div> :
             <div className="table-wrap"><table><thead><tr><th>CONTACT</th><th>COMPANY</th><th>ASSIGNEE</th><th>SOURCE</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead>
               <tbody>{leads.map(lead => <tr key={lead._id}>
@@ -225,7 +228,7 @@ export default function App() {
                 <td>{lead.source}</td>
                 <td><select className={`status-select status-${lead.status.toLowerCase()}`} value={lead.status} onChange={event => changeStatus(lead, event.target.value)}>{statuses.map(value => <option key={value}>{value}</option>)}</select></td>
                 <td>{new Date(lead.createdAt).toLocaleDateString()}</td>
-                <td><div className="actions"><button type="button" onClick={() => setActiveNotesLead(lead)}>Notes ({lead.notes?.length || 0})</button><button type="button" onClick={() => { setEditing(lead); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button type="button" className="danger-text" onClick={() => remove(lead._id)}>Delete</button></div></td>
+                <td><div className="actions"><button type="button" onClick={() => setActiveNotesLead(lead)}>Notes ({lead.notes?.length || 0})</button><button type="button" onClick={() => { setEditing(lead); setFormError(""); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button type="button" className="danger-text" onClick={() => remove(lead._id)}>Delete</button></div></td>
               </tr>)}</tbody></table></div>}
           <div className="table-footer">
             <span aria-live="polite">{loading ? "Loading results..." : `Showing ${firstResult}–${lastResult} of ${total} lead${total === 1 ? "" : "s"}`}</span>

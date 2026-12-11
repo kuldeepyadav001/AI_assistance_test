@@ -14,10 +14,12 @@ const leadNoteSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now }
 });
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const leadSchema = new mongoose.Schema({
-  name: { type: String, required: true, trim: true },
-  email: { type: String, required: true, trim: true, lowercase: true },
-  company: { type: String, required: true, trim: true },
+  name: { type: String, required: true, trim: true, minlength: 1, maxlength: 120 },
+  email: { type: String, required: true, trim: true, lowercase: true, maxlength: 254, match: [EMAIL_PATTERN, "Email must be a valid email address."] },
+  company: { type: String, required: true, trim: true, minlength: 1, maxlength: 120 },
   phone: { type: String, default: "" },
   source: { type: String, enum: LEAD_SOURCES, default: "Website" },
   status: { type: String, enum: LEAD_STATUSES, default: "New" },

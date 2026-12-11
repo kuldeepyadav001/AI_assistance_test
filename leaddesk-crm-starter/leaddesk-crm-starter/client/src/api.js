@@ -5,8 +5,18 @@ const request = async (path, options = {}) => {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
     ...options
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.message || "Request failed");
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detailEntries = Array.isArray(data.details) ? data.details : [];
+    const details = detailEntries.map(detail => `${detail.field}: ${detail.message}`).join(" ");
+    const message = data.message || "Request failed.";
+    const displayMessage = details
+      ? detailEntries.length === 1 && message === detailEntries[0].message
+        ? details
+        : `${message} ${details}`
+      : message;
+    throw new Error(displayMessage);
+  }
   return data;
 };
 

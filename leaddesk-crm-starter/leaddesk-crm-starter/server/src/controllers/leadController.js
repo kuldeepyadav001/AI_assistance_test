@@ -4,6 +4,7 @@ import Lead, {
   LEAD_STATUSES,
   SALES_REPRESENTATIVES
 } from "../models/Lead.js";
+import { sendApiError } from "../middleware/errorMiddleware.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
@@ -34,6 +35,93 @@ const readOptionalEnum = (value, allowedValues, label) => {
   return { value: normalized };
 };
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const hasOwn = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
+const leadInputFields = new Set(["name", "email", "company", "phone", "source", "status", "assignedTo"]);
+
+const validateLeadPayload = (body, { partial = false } = {}) => {
+  const values = {};
+  const errors = [];
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { values, errors: [{ field: "body", message: "Expected a JSON object." }] };
+  }
+
+  for (const field of Object.keys(body)) {
+    if (!leadInputFields.has(field)) errors.push({ field, message: "This field is not allowed." });
+  }
+
+  for (const [field, label, maxLength] of [["name", "Name", 120], ["email", "Email", 254], ["company", "Company", 120]]) {
+    const present = hasOwn(body, field);
+    if (!present) {
+      if (!partial) errors.push({ field, message: `${label} is required.` });
+      continue;
+    }
+
+    if (typeof body[field] !== "string") {
+      errors.push({ field, message: `${label} must be a string.` });
+      continue;
+    }
+    const normalized = body[field].trim();
+    if (!normalized) {
+      errors.push({ field, message: `${label} is required.` });
+      continue;
+    }
+    if (normalized.length > maxLength) {
+      errors.push({ field, message: `${label} must be ${maxLength} characters or fewer.` });
+      continue;
+    }
+    if (field === "email" && !EMAIL_PATTERN.test(normalized)) {
+      errors.push({ field, message: "Email must be a valid email address." });
+      continue;
+    }
+    values[field] = field === "email" ? normalized.toLowerCase() : normalized;
+  }
+
+  for (const [field, allowedValues, label] of [
+    ["status", LEAD_STATUSES, "Status"],
+    ["source", LEAD_SOURCES, "Source"]
+  ]) {
+    if (!hasOwn(body, field)) continue;
+    const value = typeof body[field] === "string" ? body[field].trim() : "";
+    if (!allowedValues.includes(value)) {
+      errors.push({ field, message: `${label} must be one of: ${allowedValues.join(", ")}.` });
+    } else {
+      values[field] = value;
+    }
+  }
+
+  if (hasOwn(body, "phone")) {
+    if (typeof body.phone !== "string") errors.push({ field: "phone", message: "Phone must be a string." });
+    else if (body.phone.trim().length > 50) errors.push({ field: "phone", message: "Phone must be 50 characters or fewer." });
+    else values.phone = body.phone.trim();
+  }
+
+  if (hasOwn(body, "assignedTo")) {
+    const value = typeof body.assignedTo === "string" ? body.assignedTo.trim() : "";
+    if (!SALES_REPRESENTATIVES.includes(value)) {
+      errors.push({ field: "assignedTo", message: `Assignee must be one of: ${SALES_REPRESENTATIVES.join(", ")}.` });
+    } else {
+      values.assignedTo = value;
+    }
+  }
+
+  if (partial && Object.keys(values).length === 0 && errors.length === 0) {
+    errors.push({ field: "body", message: "At least one supported field is required." });
+  }
+
+  return { values, errors };
+};
+
+const validationErrorResponse = (res, errors) => {
+  const message = errors.length === 1 ? errors[0].message : "Please correct the highlighted fields.";
+  return sendApiError(res, 400, "VALIDATION_ERROR", message, errors);
+};
+
+const duplicateEmailFilter = (email, excludedId) => ({
+  ...(excludedId ? { _id: { $ne: excludedId } } : {}),
+  email: { $regex: `^${escapeRegex(email)}$`, $options: "i" }
+});
+
 export const getLeadSummary = asyncHandler(async (_req, res) => {
   const [total, statusRows, sourceRows] = await Promise.all([
     Lead.countDocuments(),
@@ -63,23 +151,23 @@ export const getLeadSummary = asyncHandler(async (_req, res) => {
 
 export const getLeads = asyncHandler(async (req, res) => {
   const statusResult = readOptionalEnum(req.query.status, LEAD_STATUSES, "Status");
-  if (statusResult.error) return res.status(400).json({ message: statusResult.error });
+  if (statusResult.error) return sendApiError(res, 400, "INVALID_QUERY", statusResult.error);
 
   const sourceResult = readOptionalEnum(req.query.source, LEAD_SOURCES, "Source");
-  if (sourceResult.error) return res.status(400).json({ message: sourceResult.error });
+  if (sourceResult.error) return sendApiError(res, 400, "INVALID_QUERY", sourceResult.error);
 
   const page = parsePositiveInteger(req.query.page, DEFAULT_PAGE);
   if (page === null) {
-    return res.status(400).json({ message: "Page must be a positive integer." });
+    return sendApiError(res, 400, "INVALID_QUERY", "Page must be a positive integer.");
   }
 
   const limit = parsePositiveInteger(req.query.limit, DEFAULT_LIMIT);
   if (limit === null || limit > MAX_LIMIT) {
-    return res.status(400).json({ message: `Limit must be a positive integer no greater than ${MAX_LIMIT}.` });
+    return sendApiError(res, 400, "INVALID_QUERY", `Limit must be a positive integer no greater than ${MAX_LIMIT}.`);
   }
 
   if (req.query.search !== undefined && typeof req.query.search !== "string") {
-    return res.status(400).json({ message: "Search must be a single string." });
+    return sendApiError(res, 400, "INVALID_QUERY", "Search must be a single string.");
   }
 
   const search = String(req.query.search || "").trim();
@@ -97,7 +185,7 @@ export const getLeads = asyncHandler(async (req, res) => {
 
   const skip = (page - 1) * limit;
   if (!Number.isSafeInteger(skip)) {
-    return res.status(400).json({ message: "Page is too large." });
+    return sendApiError(res, 400, "INVALID_QUERY", "Page is too large.");
   }
 
   const [total, items] = await Promise.all([
@@ -112,75 +200,64 @@ export const getLeads = asyncHandler(async (req, res) => {
 });
 
 export const createLead = asyncHandler(async (req, res) => {
-  const { name, email, company, phone, source, status } = req.body || {};
-  if (
-    typeof name !== "string" || !name.trim() ||
-    typeof email !== "string" || !email.trim() ||
-    typeof company !== "string" || !company.trim()
-  ) {
-    return res.status(400).json({ message: "Name, email and company are required." });
-  }
+  const { values, errors } = validateLeadPayload(req.body);
+  if (errors.length > 0) return validationErrorResponse(res, errors);
 
-  const normalizedEmail = email.trim().toLowerCase();
-  const duplicate = await Lead.exists({
-    email: { $regex: `^${escapeRegex(normalizedEmail)}$`, $options: "i" }
-  });
+  const duplicate = await Lead.exists(duplicateEmailFilter(values.email));
   if (duplicate) {
-    return res.status(409).json({ message: "A lead with this email already exists." });
+    return sendApiError(res, 409, "DUPLICATE_LEAD_EMAIL", "A lead with this email already exists.");
   }
 
-  const lead = await Lead.create({
-    name: name.trim(),
-    email: normalizedEmail,
-    company: company.trim(),
-    phone,
-    source,
-    status
-  });
+  const lead = await Lead.create(values);
   res.status(201).json(lead);
 });
 
 export const updateLead = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(400).json({ message: "Invalid lead ID." });
+    return sendApiError(res, 400, "INVALID_LEAD_ID", "Invalid lead ID.");
   }
-  if (
-    Object.prototype.hasOwnProperty.call(req.body, "assignedTo") &&
-    !SALES_REPRESENTATIVES.includes(req.body.assignedTo)
-  ) {
-    return res.status(400).json({
-      message: `Assignee must be one of: ${SALES_REPRESENTATIVES.join(", ")}.`
-    });
+
+  const { values, errors } = validateLeadPayload(req.body, { partial: true });
+  if (errors.length > 0) return validationErrorResponse(res, errors);
+
+  if (values.email) {
+    const duplicate = await Lead.exists(duplicateEmailFilter(values.email, req.params.id));
+    if (duplicate) {
+      return sendApiError(res, 409, "DUPLICATE_LEAD_EMAIL", "A lead with this email already exists.");
+    }
   }
-  const allowed = ["name", "email", "company", "phone", "source", "status", "assignedTo"];
-  const updates = Object.fromEntries(Object.entries(req.body).filter(([key]) => allowed.includes(key)));
-  const lead = await Lead.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
-  if (!lead) return res.status(404).json({ message: "Lead not found." });
+
+  const lead = await Lead.findByIdAndUpdate(req.params.id, values, { new: true, runValidators: true });
+  if (!lead) return sendApiError(res, 404, "NOT_FOUND", "Lead not found.");
   res.json(lead);
 });
 
 export const addLeadNote = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(400).json({ message: "Invalid lead ID." });
+    return sendApiError(res, 400, "INVALID_LEAD_ID", "Invalid lead ID.");
   }
 
   const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
-  if (!text) return res.status(400).json({ message: "Note text is required." });
+  if (!text) {
+    return sendApiError(res, 400, "VALIDATION_ERROR", "Note text is required.", [
+      { field: "text", message: "Note text is required." }
+    ]);
+  }
 
   const lead = await Lead.findByIdAndUpdate(
     req.params.id,
     { $push: { notes: { text, createdAt: new Date() } } },
     { new: true, runValidators: true }
   );
-  if (!lead) return res.status(404).json({ message: "Lead not found." });
+  if (!lead) return sendApiError(res, 404, "NOT_FOUND", "Lead not found.");
   res.status(201).json(lead);
 });
 
 export const deleteLead = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
-    return res.status(400).json({ message: "Invalid lead ID." });
+    return sendApiError(res, 400, "INVALID_LEAD_ID", "Invalid lead ID.");
   }
   const lead = await Lead.findByIdAndDelete(req.params.id);
-  if (!lead) return res.status(404).json({ message: "Lead not found." });
+  if (!lead) return sendApiError(res, 404, "NOT_FOUND", "Lead not found.");
   res.json({ message: "Lead deleted successfully." });
 });

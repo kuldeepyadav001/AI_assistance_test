@@ -90,6 +90,10 @@ Lead creation trims and lowercases email addresses, checks for an existing email
 
 `GET /api/leads/summary` returns the existing headline counts plus `byStatus` and `bySource` arrays of `{ status/source, count }`, and a `conversionRate` percentage calculated by the server as `converted / total * 100`. With no leads, the rate is `0` and the dashboard shows an empty-state message instead of a chart with misleading values.
 
+## Validation and API errors
+
+Lead creation and updates validate trimmed name, email, and company values; email format and length; allowed status and source values; optional phone length; and assignee names. API errors use a consistent JSON shape: `{ "code": "VALIDATION_ERROR", "message": "...", "details": [{ "field": "email", "message": "..." }] }`. `details` is included when field-specific feedback is available. The client displays these details near the form or action that failed.
+
 ## Suggested interview task
 Give students the `TASKS.md` file separately or choose one task from it. Do not tell them to implement every task in a single prompt.
 
