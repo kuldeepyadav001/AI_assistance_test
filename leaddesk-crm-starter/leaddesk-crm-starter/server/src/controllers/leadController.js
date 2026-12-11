@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import Lead from "../models/Lead.js";
+import Lead, { SALES_REPRESENTATIVES } from "../models/Lead.js";
 
 const asyncHandler = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -41,7 +41,15 @@ export const updateLead = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(400).json({ message: "Invalid lead ID." });
   }
-  const allowed = ["name", "email", "company", "phone", "source", "status"];
+  if (
+    Object.prototype.hasOwnProperty.call(req.body, "assignedTo") &&
+    !SALES_REPRESENTATIVES.includes(req.body.assignedTo)
+  ) {
+    return res.status(400).json({
+      message: `Assignee must be one of: ${SALES_REPRESENTATIVES.join(", ")}.`
+    });
+  }
+  const allowed = ["name", "email", "company", "phone", "source", "status", "assignedTo"];
   const updates = Object.fromEntries(Object.entries(req.body).filter(([key]) => allowed.includes(key)));
   const lead = await Lead.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
   if (!lead) return res.status(404).json({ message: "Lead not found." });

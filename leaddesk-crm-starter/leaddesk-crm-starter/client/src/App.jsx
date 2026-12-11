@@ -3,6 +3,7 @@ import { api } from "./api.js";
 
 const emptyForm = { name: "", email: "", company: "", phone: "", source: "Website", status: "New" };
 const statuses = ["New", "Contacted", "Qualified", "Converted", "Lost"];
+const assignees = ["Asha Sharma", "Rohan Mehta", "Priya Verma"];
 
 function LeadForm({ initial, onSave, onCancel }) {
   const [form, setForm] = useState(initial || emptyForm);
@@ -71,6 +72,11 @@ export default function App() {
     catch (err) { setError(err.message); }
   };
 
+  const changeAssignee = async (lead, assignedTo) => {
+    try { await api.update(lead._id, { assignedTo }); await refresh(); }
+    catch (err) { setError(err.message); }
+  };
+
   return <div className="app-shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark">L</span><span>LeadDesk</span></div>
@@ -96,10 +102,15 @@ export default function App() {
           <div className="panel-heading"><div><h2>All leads</h2><p className="muted">A view of prospects in your pipeline.</p></div><div className="search-wrap"><span>⌕</span><input placeholder="Search name, email or company..." value={search} onChange={e => setSearch(e.target.value)} /></div></div>
           {error && <div className="error">{error}</div>}
           {loading ? <div className="empty">Loading leads...</div> : leads.length === 0 ? <div className="empty">No leads found. Try another search or add a lead.</div> :
-            <div className="table-wrap"><table><thead><tr><th>CONTACT</th><th>COMPANY</th><th>SOURCE</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead>
+            <div className="table-wrap"><table><thead><tr><th>CONTACT</th><th>COMPANY</th><th>ASSIGNEE</th><th>SOURCE</th><th>STATUS</th><th>CREATED</th><th>ACTIONS</th></tr></thead>
               <tbody>{leads.map(lead => <tr key={lead._id}>
                 <td><div className="contact"><div className="contact-avatar">{lead.name.split(" ").map(n => n[0]).slice(0,2).join("")}</div><div><strong>{lead.name}</strong><small>{lead.email}</small></div></div></td>
-                <td>{lead.company}</td><td>{lead.source}</td>
+                <td>{lead.company}</td>
+                <td><select className="assignee-select" aria-label={`Assign ${lead.name}`} value={lead.assignedTo || ""} onChange={e => changeAssignee(lead, e.target.value)}>
+                  <option value="" disabled>Unassigned</option>
+                  {assignees.map(name => <option key={name} value={name}>{name}</option>)}
+                </select></td>
+                <td>{lead.source}</td>
                 <td><select className={`status-select status-${lead.status.toLowerCase()}`} value={lead.status} onChange={e => changeStatus(lead, e.target.value)}>{statuses.map(s => <option key={s}>{s}</option>)}</select></td>
                 <td>{new Date(lead.createdAt).toLocaleDateString()}</td>
                 <td><div className="actions"><button onClick={() => { setEditing(lead); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button className="danger-text" onClick={() => remove(lead._id)}>Delete</button></div></td>
