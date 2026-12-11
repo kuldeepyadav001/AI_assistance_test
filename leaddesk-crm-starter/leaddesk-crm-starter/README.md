@@ -82,6 +82,10 @@ The response includes the matching page and counts across the full filtered resu
 
 `POST /api/leads/:id/notes` accepts a JSON body such as `{ "text": "Sent pricing details." }`. The server trims and rejects blank note text, stores each note on its lead with a `createdAt` timestamp, and returns the updated lead. Notes are displayed oldest-first. The endpoint appends with an atomic `$push` update so existing lead fields are not replaced.
 
+## Duplicate lead emails
+
+Lead creation trims and lowercases email addresses, checks for an existing email case-insensitively, and returns HTTP 409 with a useful message when one is found. This application-level check supports a friendly response, but simultaneous requests can both pass the check. A unique database index is the atomic protection against that race; it should use normalized email values (or a case-insensitive collation), and existing duplicates must be resolved before creating it. This exercise uses the application check and does not create a database index.
+
 ## Suggested interview task
 Give students the `TASKS.md` file separately or choose one task from it. Do not tell them to implement every task in a single prompt.
 

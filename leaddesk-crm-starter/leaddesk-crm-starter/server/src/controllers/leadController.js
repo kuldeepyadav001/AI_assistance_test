@@ -19,6 +19,8 @@ const parsePositiveInteger = (value, fallback) => {
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 };
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
 const readOptionalEnum = (value, allowedValues, label) => {
   if (value === undefined) return { value: undefined };
   if (typeof value !== "string") return { error: `${label} must be a single value.` };
@@ -70,7 +72,7 @@ export const getLeads = asyncHandler(async (req, res) => {
   if (statusResult.value) filter.status = statusResult.value;
   if (sourceResult.value) filter.source = sourceResult.value;
   if (search) {
-    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapedSearch = escapeRegex(search);
     filter.$or = [
       { name: { $regex: escapedSearch, $options: "i" } },
       { email: { $regex: escapedSearch, $options: "i" } },
@@ -95,11 +97,31 @@ export const getLeads = asyncHandler(async (req, res) => {
 });
 
 export const createLead = asyncHandler(async (req, res) => {
-  const { name, email, company, phone, source, status } = req.body;
-  if (!name?.trim() || !email?.trim() || !company?.trim()) {
+  const { name, email, company, phone, source, status } = req.body || {};
+  if (
+    typeof name !== "string" || !name.trim() ||
+    typeof email !== "string" || !email.trim() ||
+    typeof company !== "string" || !company.trim()
+  ) {
     return res.status(400).json({ message: "Name, email and company are required." });
   }
-  const lead = await Lead.create({ name, email, company, phone, source, status });
+
+  const normalizedEmail = email.trim().toLowerCase();
+  const duplicate = await Lead.exists({
+    email: { $regex: `^${escapeRegex(normalizedEmail)}$`, $options: "i" }
+  });
+  if (duplicate) {
+    return res.status(409).json({ message: "A lead with this email already exists." });
+  }
+
+  const lead = await Lead.create({
+    name: name.trim(),
+    email: normalizedEmail,
+    company: company.trim(),
+    phone,
+    source,
+    status
+  });
   res.status(201).json(lead);
 });
 
