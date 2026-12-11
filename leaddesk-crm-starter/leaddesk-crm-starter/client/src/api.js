@@ -22,6 +22,7 @@ export const api = {
     return request(`/leads?${query.toString()}`);
   },
   create: (payload) => request("/leads", { method: "POST", body: JSON.stringify(payload) }),
+  addNote: (id, text) => request(`/leads/${id}/notes`, { method: "POST", body: JSON.stringify({ text }) }),
   update: (id, payload) => request(`/leads/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
   remove: (id) => request(`/leads/${id}`, { method: "DELETE" })
 };

@@ -51,6 +51,7 @@ Frontend: `http://localhost:5173`. The Vite development server proxies `/api` re
 - Delete a lead
 - Change lead status
 - Assign and reassign a lead to a sales representative
+- Add timestamped lead notes in an oldest-first activity timeline
 - Filter by lead status and source, combined with text search
 - Browse filtered results with server-side pagination
 - Seed sample leads
@@ -76,6 +77,10 @@ The response includes the matching page and counts across the full filtered resu
   "totalPages": 3
 }
 ```
+
+## Lead notes
+
+`POST /api/leads/:id/notes` accepts a JSON body such as `{ "text": "Sent pricing details." }`. The server trims and rejects blank note text, stores each note on its lead with a `createdAt` timestamp, and returns the updated lead. Notes are displayed oldest-first. The endpoint appends with an atomic `$push` update so existing lead fields are not replaced.
 
 ## Suggested interview task
 Give students the `TASKS.md` file separately or choose one task from it. Do not tell them to implement every task in a single prompt.

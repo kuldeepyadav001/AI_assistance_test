@@ -122,6 +122,23 @@ export const updateLead = asyncHandler(async (req, res) => {
   res.json(lead);
 });
 
+export const addLeadNote = asyncHandler(async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) {
+    return res.status(400).json({ message: "Invalid lead ID." });
+  }
+
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  if (!text) return res.status(400).json({ message: "Note text is required." });
+
+  const lead = await Lead.findByIdAndUpdate(
+    req.params.id,
+    { $push: { notes: { text, createdAt: new Date() } } },
+    { new: true, runValidators: true }
+  );
+  if (!lead) return res.status(404).json({ message: "Lead not found." });
+  res.status(201).json(lead);
+});
+
 export const deleteLead = asyncHandler(async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {
     return res.status(400).json({ message: "Invalid lead ID." });

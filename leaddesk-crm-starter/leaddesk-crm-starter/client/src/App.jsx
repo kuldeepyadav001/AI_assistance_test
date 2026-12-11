@@ -33,6 +33,64 @@ function LeadForm({ initial, onSave, onCancel }) {
   </form>;
 }
 
+const formatTimestamp = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Time unavailable" : date.toLocaleString();
+};
+
+function NotesDialog({ lead, onClose, onSaved }) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const notes = [...(lead.notes || [])].sort(
+    (left, right) => new Date(left.createdAt).getTime() - new Date(right.createdAt).getTime()
+  );
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const noteText = text.trim();
+    if (!noteText) {
+      setError("Note text is required.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    try {
+      const updatedLead = await api.addNote(lead._id, noteText);
+      await onSaved(updatedLead);
+      setText("");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return <div className="notes-overlay" onClick={onClose}>
+    <section className="notes-dialog" role="dialog" aria-modal="true" aria-labelledby="notes-title" onClick={event => event.stopPropagation()}>
+      <div className="notes-dialog-header">
+        <div><p className="eyebrow">LEAD ACTIVITY</p><h2 id="notes-title">Notes for {lead.name}</h2><p className="muted">{lead.company}</p></div>
+        <button className="secondary notes-close" type="button" onClick={onClose}>Close</button>
+      </div>
+      <div className="notes-list" aria-live="polite">
+        {notes.length === 0 ? <p className="notes-empty">No notes yet. Add the first update below.</p> : notes.map((note, index) => (
+          <article className="note-item" key={note._id || `${note.createdAt}-${index}`}>
+            <div className="note-meta"><strong>Note {index + 1}</strong><time dateTime={note.createdAt || undefined}>{formatTimestamp(note.createdAt)}</time></div>
+            <p>{note.text}</p>
+          </article>
+        ))}
+      </div>
+      <form className="note-form" onSubmit={submit}>
+        <label htmlFor="lead-note-text">Add a note</label>
+        <textarea id="lead-note-text" rows="4" maxLength="2000" value={text} onChange={event => setText(event.target.value)} placeholder="Write a follow-up or conversation update..." required />
+        {error && <div className="error notes-error" role="alert">{error}</div>}
+        <div className="note-form-footer"><span>Notes are shown oldest-first.</span><button className="primary" type="submit" disabled={saving || !text.trim()}>{saving ? "Saving..." : "Add note"}</button></div>
+      </form>
+    </section>
+  </div>;
+}
+
 export default function App() {
   const [leads, setLeads] = useState([]);
   const [summary, setSummary] = useState({ total: 0, newLeads: 0, contacted: 0, qualified: 0, converted: 0, lost: 0 });
@@ -43,6 +101,7 @@ export default function App() {
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [editing, setEditing] = useState(null);
+  const [activeNotesLead, setActiveNotesLead] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -104,6 +163,11 @@ export default function App() {
     catch (err) { setError(err.message); }
   };
 
+  const handleNoteSaved = async (updatedLead) => {
+    setActiveNotesLead(updatedLead);
+    await refresh();
+  };
+
   const firstResult = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const lastResult = Math.min(page * PAGE_SIZE, total);
 
@@ -156,7 +220,7 @@ export default function App() {
                 <td>{lead.source}</td>
                 <td><select className={`status-select status-${lead.status.toLowerCase()}`} value={lead.status} onChange={event => changeStatus(lead, event.target.value)}>{statuses.map(value => <option key={value}>{value}</option>)}</select></td>
                 <td>{new Date(lead.createdAt).toLocaleDateString()}</td>
-                <td><div className="actions"><button onClick={() => { setEditing(lead); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button className="danger-text" onClick={() => remove(lead._id)}>Delete</button></div></td>
+                <td><div className="actions"><button type="button" onClick={() => setActiveNotesLead(lead)}>Notes ({lead.notes?.length || 0})</button><button type="button" onClick={() => { setEditing(lead); setShowForm(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button><button type="button" className="danger-text" onClick={() => remove(lead._id)}>Delete</button></div></td>
               </tr>)}</tbody></table></div>}
           <div className="table-footer">
             <span aria-live="polite">{loading ? "Loading results..." : `Showing ${firstResult}–${lastResult} of ${total} lead${total === 1 ? "" : "s"}`}</span>
@@ -167,6 +231,7 @@ export default function App() {
             </div>
           </div>
         </section>
+        {activeNotesLead && <NotesDialog lead={activeNotesLead} onClose={() => setActiveNotesLead(null)} onSaved={handleNoteSaved} />}
       </section>
     </main>
   </div>;
