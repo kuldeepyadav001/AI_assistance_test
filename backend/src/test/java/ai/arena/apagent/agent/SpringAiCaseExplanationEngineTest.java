@@ -17,6 +17,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.tool.ToolCallback;
 import tools.jackson.databind.json.JsonMapper;
@@ -83,7 +84,7 @@ class SpringAiCaseExplanationEngineTest {
     }
 
     @Test
-    void unavailableOllamaFailsClosedWithoutChangingDeterministicCaseStatus() {
+    void unavailableLocalModelFailsClosedWithoutChangingDeterministicCaseStatus() {
         when(chatModel.call(any(Prompt.class))).thenThrow(new IllegalStateException("private endpoint detail"));
         InvoiceCase invoiceCase = caseWithStatus(CaseStatus.ON_HOLD);
 
@@ -303,7 +304,7 @@ class SpringAiCaseExplanationEngineTest {
     private SpringAiCaseExplanationEngine engine(int maxToolCalls, int maxToolRounds) {
         return new SpringAiCaseExplanationEngine(chatModel, toolCallingManager, financeCatalog,
                 JsonMapper.builder().build(), VALIDATOR, Clock.fixed(NOW, ZoneOffset.UTC),
-                "qwen2.5:3b-instruct", maxToolCalls, maxToolRounds, 30);
+                "qwen2.5-3b-instruct-q4_k_m", maxToolCalls, maxToolRounds, 30);
     }
 
     private static ChatResponse response(String text) {

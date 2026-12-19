@@ -18,7 +18,7 @@ import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
-import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Value;
@@ -55,7 +55,7 @@ public class SpringAiCaseExplanationEngine implements CaseExplanationEngine {
             ObjectMapper objectMapper,
             Validator validator,
             Clock clock,
-            @Value("${spring.ai.ollama.chat.model:qwen2.5:3b-instruct}") String model,
+            @Value("${spring.ai.openai.chat.model:qwen2.5-3b-instruct-q4_k_m}") String model,
             @Value("${ap-agent.ai.max-tool-calls:4}") int maxToolCalls,
             @Value("${ap-agent.ai.max-tool-rounds:3}") int maxToolRounds,
             @Value("${ap-agent.ai.timeout-seconds:30}") int timeoutSeconds
@@ -78,7 +78,7 @@ public class SpringAiCaseExplanationEngine implements CaseExplanationEngine {
 
     @Override
     public AgentStatusResponse status() {
-        return new AgentStatusResponse(true, "Ollama via Spring AI", model,
+        return new AgentStatusResponse(true, "llama.cpp via Spring AI OpenAI-compatible API", model,
                 maxToolRounds + 1, maxToolCalls, maxToolRounds, timeoutSeconds);
     }
 
@@ -92,10 +92,13 @@ public class SpringAiCaseExplanationEngine implements CaseExplanationEngine {
         int toolRounds = 0;
 
         try {
-            OllamaChatOptions options = OllamaChatOptions.builder()
+            OpenAiChatOptions options = OpenAiChatOptions.builder()
+                    .model(model)
                     .toolCallbacks(toolCallbacks)
                     .temperature(0.1)
-                    .numPredict(512)
+                    .maxTokens(512)
+                    // Leave toolChoice unset: llama-server handles the tools array
+                    // without Orion's rejected `tool_choice` override.
                     .build();
             Prompt prompt = initialPrompt(invoiceCase, options);
             ChatResponse response;
@@ -144,7 +147,7 @@ public class SpringAiCaseExplanationEngine implements CaseExplanationEngine {
                 throw new AgentOutputValidationException("A requested finance lookup was outside the active case scope.");
             }
             ExplanationDraft draft = parseAndValidate(finalOutput.getText(), invoiceCase, toolTrace);
-            return new AgentRun(clock.instant(), actor, AgentRunStatus.GENERATED, "Ollama via Spring AI", model,
+            return new AgentRun(clock.instant(), actor, AgentRunStatus.GENERATED, "llama.cpp via Spring AI OpenAI-compatible API", model,
                     draft.summary().trim(), draft.evidenceRefs(), draft.uncertainties(), draft.nextStep(),
                     modelCalls, toolCalls, toolTrace, null, null);
         } catch (AgentToolLimitException exception) {
@@ -163,7 +166,7 @@ public class SpringAiCaseExplanationEngine implements CaseExplanationEngine {
         }
     }
 
-    private Prompt initialPrompt(InvoiceCase invoiceCase, OllamaChatOptions options) {
+    private Prompt initialPrompt(InvoiceCase invoiceCase, OpenAiChatOptions options) {
         AgentNextStep expectedNextStep = ExplanationPolicy.nextStepFor(invoiceCase.status());
         String system = """
                 You are a read-only Accounts Payable invoice-triage explanation assistant.
@@ -249,7 +252,7 @@ public class SpringAiCaseExplanationEngine implements CaseExplanationEngine {
             int toolCalls,
             CaseScopedFinanceTools evidenceTools
     ) {
-        return new AgentRun(clock.instant(), actor, status, "Ollama via Spring AI", model,
+        return new AgentRun(clock.instant(), actor, status, "llama.cpp via Spring AI OpenAI-compatible API", model,
                 null, null, null, ExplanationPolicy.nextStepFor(invoiceCase.status()),
                 modelCalls, toolCalls, evidenceTools.trace(), failureCode, failureMessage);
     }

@@ -4,15 +4,27 @@ spring:
   profiles:
     default: sandbox
   ai:
-    ollama:
-      base-url: ${OLLAMA_BASE_URL:http://127.0.0.1:11434}
-      init:
-        pull-model-strategy: never
+    model:
+      # No model client is constructed unless the local launcher opts in.
+      chat: ${SPRING_AI_MODEL_CHAT:none}
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+      decision: none
+    openai:
       chat:
-        model: ${OLLAMA_CHAT_MODEL:qwen2.5:3b-instruct}
-        options:
-          temperature: 0.1
-          num-predict: 512
+        # llama-server exposes the OpenAI-compatible endpoint below. The
+        # launcher supplies a per-run URL and bearer token; defaults are local only.
+        base-url: ${LLAMA_CPP_BASE_URL:http://127.0.0.1:8081/v1}
+        api-key: ${LLAMA_CPP_API_KEY:}
+        model: ${LLAMA_CPP_CHAT_MODEL:qwen2.5-3b-instruct-q4_k_m}
+        temperature: 0.1
+        max-tokens: 512
+        timeout: ${AP_AGENT_AI_TIMEOUT_SECONDS:30}s
+        max-retries: 0
 
 server:
   port: 8080

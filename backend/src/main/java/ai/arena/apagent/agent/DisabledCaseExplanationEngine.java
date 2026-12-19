@@ -18,7 +18,7 @@ public class DisabledCaseExplanationEngine implements CaseExplanationEngine {
 
     public DisabledCaseExplanationEngine(
             Clock clock,
-            @Value("${spring.ai.ollama.chat.model:qwen2.5:3b-instruct}") String model,
+            @Value("${spring.ai.openai.chat.model:qwen2.5-3b-instruct-q4_k_m}") String model,
             @Value("${ap-agent.ai.max-tool-calls:4}") int maxToolCalls,
             @Value("${ap-agent.ai.max-tool-rounds:3}") int maxToolRounds,
             @Value("${ap-agent.ai.timeout-seconds:30}") int timeoutSeconds
@@ -36,13 +36,13 @@ public class DisabledCaseExplanationEngine implements CaseExplanationEngine {
 
     @Override
     public AgentStatusResponse status() {
-        return new AgentStatusResponse(false, "Ollama via Spring AI", model,
+        return new AgentStatusResponse(false, "llama.cpp via Spring AI OpenAI-compatible API", model,
                 maxToolRounds + 1, maxToolCalls, maxToolRounds, timeoutSeconds);
     }
 
     @Override
     public AgentRun explain(InvoiceCase invoiceCase, String actor) {
-        return new AgentRun(clock.instant(), actor, AgentRunStatus.DISABLED, "Ollama via Spring AI", model,
+        return new AgentRun(clock.instant(), actor, AgentRunStatus.DISABLED, "llama.cpp via Spring AI OpenAI-compatible API", model,
                 null, null, null, ExplanationPolicy.nextStepFor(invoiceCase.status()), 0, 0, null,
                 "AI_DISABLED", "Local model explanations are disabled in this environment. Deterministic checks remain authoritative.");
     }

@@ -86,7 +86,7 @@ class InvoiceTriageServiceTest {
         Instant reviewedAt = Instant.parse("2026-12-01T10:00:30Z");
         store.save(submitted.withReview(CaseStatus.RETURNED, reviewedAt, "reviewer", "RETURN", "Please verify the invoice."));
         AgentRun generated = new AgentRun(reviewedAt, "requester", AgentRunStatus.GENERATED,
-                "Ollama via Spring AI", "local-model", "The invoice is ready for review.",
+                "llama.cpp via Spring AI OpenAI-compatible API", "local-model", "The invoice is ready for review.",
                 List.of("INVOICE"), List.of(), AgentNextStep.HUMAN_REVIEW, 2, 1,
                 List.of(new ToolCallTrace("lookup_vendor_record", ToolTraceStatus.SUCCEEDED, 4, "Vendor record read.")),
                 null, null);

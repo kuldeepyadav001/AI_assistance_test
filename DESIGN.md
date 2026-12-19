@@ -2,7 +2,7 @@
 
 **Status:** Concept and architecture agreed; a partial Phase 2 explanation harness is now implemented. See [TECH_STACK_AND_PHASES.md](TECH_STACK_AND_PHASES.md) for phase status.
 **Working name:** AP Exception Triage Agent.
-**Implementation truth:** The sections below describe the target MVP design. Current implemented behavior and gaps are tracked separately in [CAPABILITY_REGISTER.md](CAPABILITY_REGISTER.md). The code now has opt-in, local Spring AI/Ollama explanations, but no live model verification, RAG, chat, or document ingestion.
+**Implementation truth:** The sections below describe the target MVP design. Current implemented behavior and gaps are tracked separately in [CAPABILITY_REGISTER.md](CAPABILITY_REGISTER.md). The code now has an opt-in Spring AI OpenAI-compatible adapter for local llama.cpp, but no live model verification, RAG, chat, or document ingestion.
 
 ## 1. Agreed problem and product boundary
 
@@ -117,7 +117,7 @@ User interface: Intake | Case review | Scoped chat | Request history
              ├── AP domain rules and states
              ├── Tool registry and permission checks
              ├── Policy retrieval (RAG)
-             ├── LLM adapter (existing local Ollama can be one provider)
+             ├── LLM adapter (Spring AI OpenAI-compatible client → local llama-server)
              └── Case store and audit trail
 ```
 
@@ -126,7 +126,7 @@ Future workflow modules can reuse authentication, case tracking, tool controls, 
 - **Reconciliation module:** statement-to-ledger matching and exception review.
 - **Variance module:** budget-versus-actual calculations and evidence-backed explanation.
 
-They still get their own input schemas, deterministic finance rules, tools, permissions, evaluation cases, and acceptance criteria. Add a module only when its complete workflow is understood. The existing Ollama service can be used through its local API if it is already running; no new container or cloud model is required for the first demo. The rest of the application should continue to route cases to manual review if the model is unavailable.
+They still get their own input schemas, deterministic finance rules, tools, permissions, evaluation cases, and acceptance criteria. Add a module only when its complete workflow is understood. The local `llama-server` can be launched on loopback when AI is explicitly enabled; no cloud model is required. The rest of the application should continue to route cases to manual review if the model is unavailable.
 
 ## 7. RAG and chat boundaries
 
