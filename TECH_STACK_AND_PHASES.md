@@ -1,6 +1,7 @@
 # AP Agent — Recommended Tech Stack and Build Phases
 
-**Stack recommendation:** Locked for this local interview demo, pending verification of the Ollama models already installed.
+**Backend decision:** Spring Boot + Spring AI, based on your existing Spring experience.
+**Pending environment check:** Confirm the installed Java/Maven versions, select a compatible Spring Boot/Spring AI pair, and verify the local Ollama chat and embedding models.
 **Working directory:** repository root.
 **Project boundary:** synthetic AP workflow only; no production ERP, bank, or supplier data.
 
@@ -9,16 +10,17 @@
 | Area | Choice | Why this fits this project |
 |---|---|---|
 | Frontend | React + Vite, JavaScript, plain CSS | Familiar from the previous project, quick to run locally, and enough for intake, case review, and a scoped chat panel. |
-| Backend | Node.js LTS + Express, ES modules, modular monolith | Reuses the user’s existing MERN experience and keeps workflow, tools, rules, and permissions in one explainable application. |
-| Data | Local MongoDB Community + Mongoose; database name `ap_agent_demo` | Uses the existing local MongoDB workflow. The app uses synthetic demo records; it must not connect to the old CRM database. |
-| Validation/contracts | Zod | Validate API inputs, tool arguments/results, state transitions, and model JSON at runtime. |
-| Agent harness | Small project-owned runner and allow-listed Node tools; no LangChain/LangGraph for v1 | The workflow is small enough to keep the loop visible and auditable. The harness—not the LLM—enforces tools, permissions, limits, and stop conditions. |
-| LLM | Existing local Ollama service through the backend API | Keeps prompts and synthetic data local and avoids requiring a cloud model. Model/tool-call support is checked before pinning the model name. The browser never calls Ollama directly. |
-| RAG | Ollama embeddings; policy chunks and metadata in MongoDB; filtered top-K similarity in the backend for the small demo corpus | Avoids Atlas, Docker, and a separate vector database. Keep the retriever behind an interface so it can be replaced if the corpus grows. |
-| PDF support | `pdfjs-dist` for text-based sample PDFs only, after the structured-data flow works | Avoids adding OCR and image-model complexity to the first complete workflow. |
-| Authentication | `bcryptjs` + signed JWT, held in React memory; `submitter` and `reviewer` roles | Demonstrates identity and authorization without storing the token in local storage. Use a locally generated JWT secret. |
-| Tests | Node’s built-in `node:test` + Supertest for the API; Vitest + React Testing Library for key UI behavior | Covers rules, roles, tools, failure paths, and the review workflow without introducing a large test platform. |
-| Configuration | Local `.env` and a safe `.env.example`; root `.gitignore` already ignores `.env` files | Keeps local URLs and signing secrets out of Git. Never copy secrets from the previous project’s `.env`. |
+| Backend | Java (version matched to the installed environment) + Spring Boot, Maven, modular monolith | Builds on your Spring Boot experience and keeps workflow, rules, permissions, and APIs in one explainable application. |
+| AI integration | Spring AI with its Ollama integration | Provides Java-facing model, tool, structured-output, and retrieval building blocks while keeping the provider replaceable. We will retain an explicit harness-controlled loop. |
+| Data | Local MongoDB Community + Spring Data MongoDB; database name `ap_agent_demo` | Keeps the existing local MongoDB workflow. The app uses synthetic records and must not connect to the old CRM database. |
+| Validation/contracts | Typed Java DTOs/records, Jakarta Bean Validation, and Jackson | Validate API input, tool arguments/results, state transitions, and parsed model output at runtime. |
+| Agent harness | Project-owned bounded orchestrator and allow-listed Java services/tools; no agent framework for v1 | Keeps the loop visible and auditable. The harness—not the LLM—enforces tools, permissions, call limits, and stop conditions. |
+| LLM | Existing local Ollama service through the Spring AI backend integration | Keeps prompts and synthetic data local and avoids requiring a cloud model. Verify model capabilities before selecting IDs. The browser never calls Ollama directly. |
+| RAG | Spring AI embedding integration with Ollama; policy chunks and metadata in MongoDB; filtered top-K cosine ranking in the backend for the small corpus | Avoids Atlas, Docker, and a separate vector database. Keep retrieval behind an interface so it can be replaced if the corpus grows. |
+| PDF support | Apache PDFBox for text-based sample PDFs only, after the structured-data flow works | Avoids OCR and image-model complexity in the first complete workflow. |
+| Authentication | Spring Security, BCrypt password hashing, and signed JWT; token held in React memory; `submitter` and `reviewer` roles | Demonstrates identity and authorization without storing the token in local storage. Use a locally generated JWT secret. |
+| Tests | JUnit 5 + Spring Boot Test/MockMvc for the API; Vitest + React Testing Library for key UI behavior | Covers rules, roles, tools, failure paths, and the review workflow without a large test platform or Docker-dependent test setup. |
+| Configuration | Spring Boot externalized configuration from process/IDE environment variables; safe `.env.example` documents names only | Keeps URLs and signing secrets out of Git. The application will not read or copy values from the previous project’s `.env`; local secrets remain untracked. |
 
 ### Explicitly not in v1
 
@@ -27,21 +29,21 @@
 - OCR for arbitrary scans, automatic posting/payment, supplier bank changes, or automatically sent email.
 - A multi-agent framework or agents that talk to one another.
 
-If the installed Ollama model does not reliably support native tool calls or structured output, the app still uses the same harness: the backend supplies only validated tool results and accepts only schema-checked model output. The business workflow does not depend on a particular model feature.
+Use Spring AI for the Ollama model/embedding integration, but keep the project-owned orchestrator responsible for every tool execution and hard call limit. Prefer an explicitly driven tool loop (for example, the lower-level chat-model API) or a custom bounded integration; do not rely on an unbounded convenience loop. If the installed model does not reliably support tool calls or schema-constrained output, the backend can gather approved evidence deterministically and ask the model only to explain the validated results. Invalid output or model failure still routes to human review.
 
 ## 2. Proposed local configuration
 
 Keep the actual values local and private. The new application will use a separate database from the old CRM project.
 
 ```text
-MONGODB_URI=mongodb://127.0.0.1:27017/ap_agent_demo
+SPRING_DATA_MONGODB_URI=mongodb://127.0.0.1:27017/ap_agent_demo
 OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_CHAT_MODEL=<choose from the installed local models>
 OLLAMA_EMBEDDING_MODEL=<choose from the installed local models>
 JWT_SECRET=<generate locally; never commit>
 ```
 
-Only the backend connects to MongoDB and Ollama. The Vite app calls the backend through `/api`; browser code does not call `localhost:11434`.
+Map these process/IDE environment values through the selected Spring Boot and Spring AI configuration properties. Only the backend connects to MongoDB and Ollama. The Vite app calls the backend through `/api`; browser code does not call `localhost:11434`. Keep local secrets out of Git, and never read or copy credentials from the old project’s environment file.
 
 For a small policy corpus, precompute embeddings at ingestion, filter chunks by policy type/effective date first, then rank the remaining chunks locally. Store the model name, document version, section, and effective date with each chunk. If embedding generation is unavailable, the case goes to review; do not silently use an empty or stale policy result. Reassess the retrieval approach only if a measured corpus-size or latency need appears.
 
@@ -53,6 +55,7 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Deliverables**
 
+- Confirm the local Java/Maven versions, choose a compatible Spring Boot/Spring AI release pair, and verify available Ollama chat/embedding models.
 - Define invoice fields, mock vendor/PO/receipt records, requester/reviewer actions, and case states.
 - Define a clearly labelled synthetic AP policy for matching tolerances; do not present demo values as real accounting policy.
 - Create 10–15 synthetic cases: clean match, duplicate, missing field, unknown vendor, missing receipt, quantity/price mismatch, ambiguous match, and malformed input.
@@ -64,10 +67,10 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Build**
 
-- Project structure, local configuration, API, React screens, and local MongoDB models.
+- Spring Boot project structure, externalized local configuration, API, React screens, and local MongoDB models.
 - Seeded synthetic users with requester/reviewer roles and mock finance records.
 - Invoice submission, validation, duplicate check, PO/receipt comparisons, explicit case states, review queue, and append-only case events.
-- Read-only lookup tools and deterministic check tools with Zod schemas.
+- Read-only lookup tools and deterministic check tools with typed Java contracts and Bean Validation.
 - UI for request history and the reviewer’s approve-for-next-step, return, and reject actions.
 
 **Exit gate:** A user can submit a synthetic invoice, see the rule results, have a reviewer decide, and inspect the complete case history without Ollama. Tests cover rules, roles, duplicate submissions, and state transitions.
@@ -76,9 +79,9 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Build**
 
-- An Ollama provider adapter and a bounded request loop.
-- Allow-listed read tools; backend-controlled deterministic checks; strict JSON result schema such as `status`, `summary`, `evidenceRefs`, `uncertainties`, and `nextStep`.
-- Validate every model result and every evidence reference. The model may explain a result or request an allowed read; it cannot authorize itself or perform a financial write.
+- Spring AI’s Ollama integration plus a project-owned, explicitly bounded request/tool loop.
+- Allow-listed read tools; backend-controlled deterministic checks; strict typed result schema such as `status`, `summary`, `evidenceRefs`, `uncertainties`, and `nextStep`.
+- Validate every model result and evidence reference with Java validation. The model may explain a result or request an allowed read; it cannot authorize itself or perform a financial write.
 - Maximum loop/tool-call count, timeouts, limited safe retries, request IDs, and fallback to a manual review state.
 - Tool-call trace in the UI: tool name, purpose, result, and elapsed time, without exposing secrets or hidden chain-of-thought.
 
@@ -89,7 +92,7 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 **Build**
 
 - Ingest a small set of synthetic AP policy/SOP documents; extract text from supported sample PDFs only.
-- Chunk by section, attach policy/version/effective-date metadata, create local embeddings, and retrieve only relevant current sections.
+- Chunk by section, attach policy/version/effective-date metadata, create local embeddings through Spring AI/Ollama, and retrieve only relevant current sections.
 - Add a case-scoped, read-only chat: “Why is this invoice held?”, “Which PO line differs?”, or “Which policy section applies?”
 - Show citations/source references. If evidence is missing or conflicting, the answer must abstain and the case remains reviewable.
 
