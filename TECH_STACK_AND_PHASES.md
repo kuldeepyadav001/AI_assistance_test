@@ -1,7 +1,7 @@
 # AP Agent — Recommended Tech Stack and Build Phases
 
 **Backend decision:** Spring Boot + Spring AI, based on your existing Spring experience.
-**Pending environment check:** Confirm the installed Java/Maven versions, select a compatible Spring Boot/Spring AI pair, and verify the local Ollama chat and embedding models.
+**Pending environment check:** Activate a supported JDK (Corretto 21 LTS is recommended), select a compatible Spring Boot/Spring AI pair, and verify the local Ollama service and chat/embedding models. The project can use Maven Wrapper; a system-wide Maven install is optional.
 **Working directory:** repository root.
 **Project boundary:** synthetic AP workflow only; no production ERP, bank, or supplier data.
 
@@ -10,7 +10,7 @@
 | Area | Choice | Why this fits this project |
 |---|---|---|
 | Frontend | React + Vite, JavaScript, plain CSS | Familiar from the previous project, quick to run locally, and enough for intake, case review, and a scoped chat panel. |
-| Backend | Java (version matched to the installed environment) + Spring Boot, Maven, modular monolith | Builds on your Spring Boot experience and keeps workflow, rules, permissions, and APIs in one explainable application. |
+| Backend | Amazon Corretto 21 LTS (recommended) + Spring Boot, Maven Wrapper (`mvnw`/`mvnw.cmd`), modular monolith | Builds on your Spring Boot experience; Java 21 is a compatible LTS target, and the project wrapper avoids requiring Maven to be installed globally. |
 | AI integration | Spring AI with its Ollama integration | Provides Java-facing model, tool, structured-output, and retrieval building blocks while keeping the provider replaceable. We will retain an explicit harness-controlled loop. |
 | Data | Local MongoDB Community + Spring Data MongoDB; database name `ap_agent_demo` | Keeps the existing local MongoDB workflow. The app uses synthetic records and must not connect to the old CRM database. |
 | Validation/contracts | Typed Java DTOs/records, Jakarta Bean Validation, and Jackson | Validate API input, tool arguments/results, state transitions, and parsed model output at runtime. |
@@ -55,7 +55,7 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Deliverables**
 
-- Confirm the local Java/Maven versions, choose a compatible Spring Boot/Spring AI release pair, and verify available Ollama chat/embedding models.
+- Activate a supported JDK (target Corretto 21 LTS), choose a compatible Spring Boot/Spring AI release pair, and verify Ollama availability/models. Use the project’s Maven Wrapper, so global Maven installation is optional.
 - Define invoice fields, mock vendor/PO/receipt records, requester/reviewer actions, and case states.
 - Define a clearly labelled synthetic AP policy for matching tolerances; do not present demo values as real accounting policy.
 - Create 10–15 synthetic cases: clean match, duplicate, missing field, unknown vendor, missing receipt, quantity/price mismatch, ambiguous match, and malformed input.
