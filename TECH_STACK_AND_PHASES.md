@@ -11,7 +11,7 @@
 - **Phase 1:** deterministic API/UI, requester/reviewer workflow, structured failure responses, idempotent submissions, versioned case metadata, and a Mongo-backed `local` profile are implemented. Mongo restart persistence and an opt-in dedicated-database concurrency test have been verified in the sandbox.
 - **Phase 2:** bounded, read-only Spring AI harness, local llama.cpp configuration/launcher, evidence validation, run traces, UI, timeouts, and failure tests are implemented. Live Qwen tool-call quality on the user's Windows model/build is still unverified.
 - **Phase 3:** versioned synthetic guide, lexical top-k retrieval, optional local BGE embedding process, owner-scoped read-only chat, source citations, abstention/direct-action guard, and bounded temporary PDF text preview are implemented. Lexical evaluation passes; live BGE/Qwen behavior remains unverified.
-- **Phase 4:** fixed synthetic RAG evaluation and deterministic/API/Mongo failure tests are present. Live-model quality and reviewer-correction measures still need user-device evaluation.
+- **Phase 4:** fixed synthetic triage metrics include a confusion matrix, escalation precision/recall, and false-clearance count; a synthetic reviewer workflow audit test and opt-in live-BGE retrieval evaluation harness are present. The device checklist is in [`PHASE4_DEVICE_VERIFICATION.md`](PHASE4_DEVICE_VERIFICATION.md). Live Qwen/BGE quality remains unverified, and a true reviewer-correction rate is not measurable until an explicit override label is added.
 - **Sandbox verification:** see the dated run results and limits in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md). Do not present sandbox verification as a real Windows/GPU/model round-trip.
 - **Deferred:** reconciliation and budget modules remain out of scope. Track project features separately from operational cases in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
 
@@ -129,13 +129,14 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Implemented and sandbox-tested**
 
-- Fixed `synthetic-ap-triage-eval-v1` reports status accuracy 13/13 with 11 escalations on synthetic checks. `synthetic-chat-eval-v1` guards RAG top-k retrieval: recall@3 5/5 on supported queries and unsupported-evidence leak 0/1. Unit/API tests cover idempotency conflict, reviewer concurrency, structured request IDs, policy version mismatch, malformed/unsupported PDF, chat citation failure, model failure, and safe no-op behavior.
-- An opt-in live-Mongo test uses only `ap_agent_demo_mongo_test` and checks persisted policy chunks, versioned case/history, idempotent replay and concurrent same-key submissions across service instances, duplicate visibility, and concurrent reviewer conflicts.
+- Fixed `synthetic-ap-triage-eval-v1` reports status accuracy 13/13, escalation precision/recall 1.000/1.000, and zero false clearances across 11 expected escalations. `synthetic-chat-eval-v1` guards lexical RAG top-k retrieval: recall@3 5/5 on supported queries and unsupported-evidence leak 0/1. A synthetic reviewer workflow test checks action/event/reason persistence (3/3 actions, 2/2 required reasons); it does not claim a human correction rate.
+- `LiveBgeRagEvaluationTest` is opt-in and evaluates the same fixed retrieval set against a configured local BGE endpoint. It is skipped by default and remains unrun without a local Windows BGE server. The step-by-step Qwen/BGE runbook is [`PHASE4_DEVICE_VERIFICATION.md`](PHASE4_DEVICE_VERIFICATION.md).
+- Unit/API tests cover idempotency conflict, reviewer concurrency, structured request IDs, policy version mismatch, malformed/unsupported PDF, chat citation failure, model failure, and safe no-op behavior. An opt-in live-Mongo test uses only `ap_agent_demo_mongo_test` and checks persisted policy chunks, versioned case/history, idempotent replay and concurrent same-key submissions across service instances, duplicate visibility, and concurrent reviewer conflicts.
 - Feature backlog remains separate from invoice cases; capability register states implemented behavior and limits.
 
 **Still open**
 
-- Run the fixed set against actual Qwen/BGE Windows inference and record semantic recall, unsupported claims, response latency, and human reviewer corrections. Current metrics are lexical/mock/synthetic only; no claim is made about live-model accuracy.
+- Run the fixed set against actual Qwen/BGE Windows inference and record semantic recall, unsupported claims, response latency, and device results. Current quality metrics are lexical/synthetic only; no claim is made about live-model accuracy. A reviewer-correction metric also remains open until the application explicitly captures an AI recommendation override.
 - Finish a fresh end-to-end Windows setup and interview demo after model/server/DLL/device verification. The Linux sandbox cannot close that gate.
 
 **Exit gate:** Core deterministic, persistence, error, lexical-RAG, and PDF-preview tests pass in the sandbox. Live-model evaluation and fresh Windows setup remain open until the device test.

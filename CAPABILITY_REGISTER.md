@@ -25,10 +25,12 @@
 
 ## Verification performed
 
-- Backend full suite: `cd backend && ./mvnw -q clean test` — **95 reported, 91 executed, 0 failures/errors, 4 opt-in Mongo tests skipped**.
+- Backend full suite: `cd backend && ./mvnw -q clean test` — **99 reported, 94 executed, 0 failures/errors, 5 opt-in tests skipped (4 Mongo, 1 live BGE)**.
 - Opt-in Mongo integration: `./mvnw -q -Dap-agent.mongodb.integration=true -Dtest=MongoPersistenceIntegrationTest test` — **4 tests pass** against the dedicated `ap_agent_demo_mongo_test` database, covering versioned history, idempotent replay and simultaneous same-key submissions across separate service instances, duplicate visibility, concurrent reviewer conflicts, and policy chunk registration. Test cleanup removes only invoice cases in that dedicated DB.
 - Manual sandbox Mongo API smoke against the explicitly configured `ap_agent_demo` database verified health, requester login, synthetic case submission, same-key idempotent replay, disabled chat response, rule-version provenance, then persistence after API restart. Case `2f27d93e-2c0b-41b6-aace-fd19f0a97339` remained `READY_FOR_REVIEW`, version 0, one event after restart. No `server/.env` was read or used.
-- Fixed synthetic triage evaluation `synthetic-ap-triage-eval-v1`: status accuracy **13/13**, with **11** cases expected to escalate (`7 ON_HOLD`, `4 NEEDS_INFORMATION`, `2 READY_FOR_REVIEW`).
+- Fixed synthetic triage evaluation `synthetic-ap-triage-eval-v1`: status accuracy **13/13**, escalation precision/recall **1.000/1.000**, false clearances **0**, with **11** expected escalations (`7 ON_HOLD`, `4 NEEDS_INFORMATION`, `2 READY_FOR_REVIEW`). The report includes a full status confusion matrix; a unit test verifies missed escalations and false escalations are distinguished.
+- Fixed synthetic reviewer workflow evaluation `synthetic-ap-review-eval-v1`: expected actions persisted **3/3**, required reasons **2/2**, complete audit events **3/3**. **Reviewer-correction rate is not measured**: the current schema has no explicit AI recommendation override label; return/reject is not treated as a correction.
+- `LiveBgeRagEvaluationTest` and [`PHASE4_DEVICE_VERIFICATION.md`](PHASE4_DEVICE_VERIFICATION.md) prepare an opt-in local BGE golden-set gate. The live test remains skipped here because no BGE server/model is available.
 - Fixed lexical RAG evaluation `synthetic-chat-eval-v1`, top-k 3: recall **5/5** supported examples and unrelated evidence leak **0/1**.
 - Frontend: `cd frontend && npm run build` — production build passes with chat and temporary PDF preview UI.
 - PDF unit and MockMvc tests cover text extraction, prompt-like content marked untrusted, empty/scanned rejection, page/size/character caps, malformed PDF, owner-scoped case access, and unchanged case status/history.

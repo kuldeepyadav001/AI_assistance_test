@@ -7,18 +7,18 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SyntheticTriageEvaluationTest {
     private final InvoiceTriageEngine engine = new InvoiceTriageEngine(new SyntheticFinanceCatalog());
 
     @Test
-    void fixedSyntheticTriageSetMeasuresExpectedStatusAndEscalationAccuracy() {
+    void fixedSyntheticTriageSetMeasuresStatusConfusionAndEscalationSafety() {
         List<EvaluationCase> dataset = List.of(
                 new EvaluationCase("T01-clean", InvoiceTriageEngineTest.validInvoice(), false, CaseStatus.READY_FOR_REVIEW),
                 new EvaluationCase("T02-duplicate", InvoiceTriageEngineTest.validInvoice(), true, CaseStatus.ON_HOLD),
@@ -47,20 +47,31 @@ class SyntheticTriageEvaluationTest {
                         "LINE-1", "10", "100.00", "1000.00", "999.00", "180.00", "1179.00"), false, CaseStatus.ON_HOLD)
         );
 
-        int correct = 0;
+        List<CaseStatus> expected = dataset.stream().map(EvaluationCase::expected).toList();
+        List<CaseStatus> predicted = new ArrayList<>(dataset.size());
         for (EvaluationCase evaluationCase : dataset) {
             CaseStatus actual = engine.evaluate(evaluationCase.invoice(), evaluationCase.duplicate()).status();
-            if (actual == evaluationCase.expected()) correct++;
             assertEquals(evaluationCase.expected(), actual, evaluationCase.id());
+            predicted.add(actual);
         }
-        double statusAccuracy = (double) correct / dataset.size();
-        Map<CaseStatus, Long> distribution = dataset.stream().collect(Collectors.groupingBy(
-                EvaluationCase::expected, Collectors.counting()));
-        long escalationCases = dataset.stream().filter(item -> item.expected() != CaseStatus.READY_FOR_REVIEW).count();
-        System.out.printf("Synthetic triage evaluation synthetic-ap-triage-eval-v1: status accuracy=%.3f (%d/%d), escalations=%d, expected status mix=%s%n",
-                statusAccuracy, correct, dataset.size(), escalationCases, distribution);
-        assertTrue(statusAccuracy >= 0.99);
-        assertEquals(11, escalationCases);
+        TriageEvaluationMetrics metrics = TriageEvaluationMetrics.calculate(expected, predicted);
+        Map<CaseStatus, Integer> nonZeroExpectedMix = metrics.expectedDistribution().entrySet().stream()
+                .filter(entry -> entry.getValue() > 0)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+        System.out.printf("Synthetic triage evaluation synthetic-ap-triage-eval-v1: accuracy=%.3f (%d/%d), "
+                        + "escalation precision=%.3f recall=%.3f (TP=%d, FP=%d, FN=%d), false clearances=%d, "
+                        + "expected status mix=%s%n",
+                metrics.statusAccuracy(), metrics.correctCount(), metrics.sampleCount(),
+                metrics.escalationPrecision(), metrics.escalationRecall(), metrics.trueEscalations(),
+                metrics.falseEscalations(), metrics.missedEscalations(), metrics.falseClearances(), nonZeroExpectedMix);
+
+        assertEquals(1.0, metrics.statusAccuracy(), 0.0001);
+        assertEquals(1.0, metrics.escalationPrecision(), 0.0001);
+        assertEquals(1.0, metrics.escalationRecall(), 0.0001);
+        assertEquals(11, metrics.expectedEscalations());
+        assertEquals(11, metrics.predictedEscalations());
+        assertEquals(0, metrics.falseClearances(), "No known exception should be cleared into READY_FOR_REVIEW.");
+        assertEquals(Map.of(CaseStatus.READY_FOR_REVIEW, 2, CaseStatus.ON_HOLD, 7, CaseStatus.NEEDS_INFORMATION, 4), nonZeroExpectedMix);
     }
 
     private static BigDecimal bd(String value) {

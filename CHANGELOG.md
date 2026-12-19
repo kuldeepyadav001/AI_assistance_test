@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-08 — Phase 4 evaluation foundation
+
+- Expanded the fixed synthetic triage report with a status confusion matrix, escalation precision/recall, and a false-clearance metric; added a synthetic reviewer-workflow audit report for action/reason persistence.
+- Explicitly left live reviewer-correction rate unmeasured because no AI-override label exists in the current schema; return/reject counts are not correction labels.
+- Added an opt-in `LiveBgeRagEvaluationTest` for the local endpoint and [`PHASE4_DEVICE_VERIFICATION.md`](PHASE4_DEVICE_VERIFICATION.md) with local model gates and a run-record template.
+- Verification: full backend suite **99 reported / 94 executed / 0 failures or errors / 5 gated tests skipped** (4 opt-in Mongo and 1 live BGE); the opt-in Mongo suite previously passed 4/4; frontend production build passes. The live BGE test remains skipped because this sandbox has no BGE server/model. Windows Qwen/BGE and GPU checks remain unrun.
+
 ## 2026-12-08 — Verification and demo scope
 
 - Added optional AI explanation trace UI and case-scoped policy chat to the case detail view.

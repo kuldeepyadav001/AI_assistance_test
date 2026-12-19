@@ -9,7 +9,7 @@ A synthetic AP invoice-triage demo built with Spring Boot, Spring AI, local Mong
 - **Phase 1:** deterministic intake/review UI and API, optimistic case versioning, owner-scoped idempotency, structured request-ID errors, configurable rule/catalog provenance, and local Mongo persistence are implemented.
 - **Phase 2:** bounded Spring AI explanation harness, read-only finance tools, trace UI, timeout/fail-closed tests, and a Windows local llama.cpp launcher are implemented. AI remains disabled unless explicitly started. A real Qwen/Windows `llama-server` round-trip is **not yet device-verified**.
 - **Phase 3:** a versioned synthetic guide, lexical top-k retrieval, optional BGE embeddings, owner-scoped read-only chat/citations, and temporary bounded PDF text preview are implemented. BGE/Qwen live behavior remains **unverified**.
-- **Phase 4:** synthetic evaluation set and deterministic, failure, PDF, and opt-in Mongo tests are implemented. Live model quality and reviewer-correction metrics still require a device demo.
+- **Phase 4:** synthetic triage metrics now include confusion matrix, escalation precision/recall, and false-clearance count; a synthetic reviewer-outcome audit test and opt-in live-BGE evaluation gate are added. Windows Qwen/BGE quality remains unverified. True reviewer-correction rate is intentionally unreported until explicit override feedback is modeled.
 - **Verification:** see [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md) for exact current sandbox results and limitations. Do not equate sandbox checks with local Windows, model, GPU, or production-system verification.
 
 ## Requirements
@@ -151,7 +151,7 @@ cd frontend
 npm run build
 ```
 
-The fixed synthetic triage evaluation reports 13/13 expected statuses with 11 human-escalation cases. The lexical RAG evaluation reports recall@3 of 5/5 supported queries and 0/1 unrelated-query leakage. Run them alone with `./mvnw -q -Dtest=SyntheticTriageEvaluationTest,SyntheticChatEvaluationTest test`. Opt-in local Mongo integration instructions are above. Real model and Windows hardware checks must be run separately and recorded as device verification, not sandbox verification.
+The fixed synthetic triage evaluation reports 13/13 expected statuses, escalation precision/recall of 1.000/1.000, and zero false clearances across 11 expected escalations. The lexical RAG evaluation reports recall@3 of 5/5 supported queries and 0/1 unrelated-query leakage. Run the sandbox evaluations with `./mvnw -q -Dtest=SyntheticTriageEvaluationTest,TriageEvaluationMetricsTest,SyntheticReviewerOutcomeEvaluationTest,SyntheticChatEvaluationTest test`. The reviewer workflow test measures audit/reason persistence, not a real correction rate. Opt-in local Mongo instructions are above; the opt-in live BGE test and Windows procedure are in [`PHASE4_DEVICE_VERIFICATION.md`](PHASE4_DEVICE_VERIFICATION.md). Real model and Windows hardware checks must be run separately and recorded as device verification, not sandbox verification.
 
 ## Project boundaries and planning
 
