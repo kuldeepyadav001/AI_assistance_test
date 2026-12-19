@@ -1,170 +1,162 @@
 # AP Exception Triage Workspace
 
-A small, demonstrable AP invoice-triage workflow built with a Spring Boot modular monolith and a React + Vite UI. The workflow uses **deterministic synthetic-data checks** as its source of truth and includes an opt-in Spring AI client for a local llama.cpp `llama-server`. The model may explain checks and read case-scoped vendor/PO/receipt records, but it cannot alter checks, status, review actions, or finance records.
+A synthetic AP invoice-triage demo built with Spring Boot, Spring AI, local MongoDB, and React + Vite. Deterministic rules and human review are authoritative. The optional local model can explain selected-case evidence and retrieve the checked-in fictional guide; it cannot change a case decision.
 
-> **Hard boundary:** This demo cannot post an invoice, release a payment, change supplier bank details, or send supplier email. “Approve for next step” records a reviewer decision for the next manual step only. No money moves.
+> **Hard boundary:** This project does not connect to a live ERP, bank, payment rail, email inbox, supplier system, or real policy source. It cannot post invoices, release payments, edit supplier bank details, or email suppliers. “Approve for next step” records a human reviewer decision for a later manual step only. Use synthetic data only.
 
-## Current build status
+## Current status
 
-- **Phase 0:** synthetic workflow contract drafted in [`PHASE0_WORKFLOW_SPEC.md`](PHASE0_WORKFLOW_SPEC.md). Its **1.00% price tolerance is fictional demo data**, not company policy.
-- **Phase 1:** backend API, login/role checks, deterministic triage, case history, reviewer actions, and a React UI are implemented.
-- **Phase 2 (partial):** a bounded Spring AI/OpenAI-compatible explanation harness targeting local llama.cpp, a role-protected API, case-scoped read-only tools, and fail-closed tests are implemented. AI remains **disabled by default**; a real `llama-server` tool-call round-trip has not been verified.
-- Sandbox verification: `./mvnw clean test` — **54 backend tests pass**; `npm run build` — **passes**. The local OpenAI-compatible HTTP stub exercises the bounded tool round-trip, route, bearer auth, and unset `tool_choice`; no real llama.cpp/model round-trip has been verified.
-- The default `sandbox` profile stores cases in memory; they reset when the backend restarts. A separate `local` profile writes to the `ap_agent_demo` MongoDB database when a local MongoDB service is available.
-- **Not implemented yet:** policy RAG, chat, document/PDF ingestion, live finance integrations, or production identity. See [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md) and [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
+- **Phase 1:** deterministic intake/review UI and API, optimistic case versioning, owner-scoped idempotency, structured request-ID errors, configurable rule/catalog provenance, and local Mongo persistence are implemented.
+- **Phase 2:** bounded Spring AI explanation harness, read-only finance tools, trace UI, timeout/fail-closed tests, and a Windows local llama.cpp launcher are implemented. AI remains disabled unless explicitly started. A real Qwen/Windows `llama-server` round-trip is **not yet device-verified**.
+- **Phase 3:** a versioned synthetic guide, lexical top-k retrieval, optional BGE embeddings, owner-scoped read-only chat/citations, and temporary bounded PDF text preview are implemented. BGE/Qwen live behavior remains **unverified**.
+- **Phase 4:** synthetic evaluation set and deterministic, failure, PDF, and opt-in Mongo tests are implemented. Live model quality and reviewer-correction metrics still require a device demo.
+- **Verification:** see [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md) for exact current sandbox results and limitations. Do not equate sandbox checks with local Windows, model, GPU, or production-system verification.
 
-## Run the sandbox demo
+## Requirements
 
-No Docker is used or required. The backend default profile is `sandbox`; it uses synthetic fixtures and in-memory case storage, and does not need MongoDB or a local inference server unless AI is explicitly enabled.
+- Java 21 (Amazon Corretto 21 is supported); Maven is not required because the Maven Wrapper is included.
+- Node.js/npm for the React UI.
+- MongoDB Community only for the optional `local` profile. The default `sandbox` profile is in-memory.
+- Optional Windows AI: the local llama.cpp server binary and Qwen GGUF; BGE GGUF only when enabling policy embeddings. These binaries/models are not committed or downloaded by this project.
 
-### 1. Start the backend
+## Run the no-model sandbox
 
-From a terminal in `backend/`:
+### 1. Start the API
+
+From `backend/`:
 
 ```bash
 ./mvnw spring-boot:run
 ```
 
-On Windows, use the project wrapper `mvnw.cmd` instead. The API starts on `http://localhost:8080`.
+On Windows, use `mvnw.cmd`. The default `sandbox` profile binds to port 8080 and uses fictional fixtures plus in-memory case storage. Cases reset when the API restarts. AI and policy embeddings are disabled by default.
 
-### 2. Start the frontend
+### 2. Start the UI
 
-From another terminal in `frontend/`:
+From `frontend/` in a second terminal:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the Vite URL printed in the terminal (normally `http://localhost:5173`). The Vite server proxies `/api` requests to the backend; browser code never calls MongoDB or `llama-server`.
+Open the Vite URL printed by npm (normally `http://localhost:5173`). Vite proxies `/api` to the backend. The browser never connects to MongoDB or llama.cpp directly.
 
 ### 3. Sign in
 
-The sandbox has two deliberately simple demo accounts:
+The isolated demo has two deliberately simple accounts:
 
 | Role | Username | Password |
 |---|---|---|
 | Requester | `requester` | `requester-demo-only` |
 | Reviewer | `reviewer` | `reviewer-demo-only` |
 
-These are demo-only defaults. They are BCrypt-hashed in the in-memory user store, but they are publicly documented and are **not suitable for any shared, hosted, or production environment**. The UI keeps the short-lived bearer token in memory; refreshing the tab requires signing in again.
+These public demo defaults are **not for shared, hosted, or production environments**. Tokens are held in React memory, not local storage; refreshing the tab requires a new sign-in.
 
-Use a requester to submit a clean synthetic invoice or load an exception sample. Sign in as reviewer in a separate session to see the full queue and record `Approve for next step`, `Return`, or `Reject`. Return and reject require a reason. An approval is not an accounting-system posting or payment action.
+A requester can submit and view their own synthetic cases. A reviewer can see the synthetic queue and approve-for-next-step, return, or reject. Return/reject require a reason. A passing case is only ready for review; no case is automatically approved or paid.
+
+## Optional durable local Mongo profile
+
+The `local` profile uses the separate database `ap_agent_demo` (default URI `mongodb://127.0.0.1:27017/ap_agent_demo`). It requires locally supplied passwords and a Base64 JWT secret with at least 32 decoded bytes. Do not use or copy the old project's `server/.env`.
+
+PowerShell example:
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local'
+$env:AP_AGENT_JWT_SECRET = '<locally generated base64 secret, 32+ decoded bytes>'
+$env:AP_AGENT_REQUESTER_PASSWORD = '<local requester password>'
+$env:AP_AGENT_REVIEWER_PASSWORD = '<local reviewer password>'
+Set-Location .\backend
+.\mvnw.cmd spring-boot:run
+```
+
+The Mongo profile creates indexes and stores case versions, append-only events, idempotency digests, rule/catalog/tolerance snapshots, and the versioned synthetic policy chunks. The optional integration test uses and clears cases only in the separate `ap_agent_demo_mongo_test` database:
+
+```powershell
+Set-Location .\backend
+.\mvnw.cmd -Dap-agent.mongodb.integration=true -Dtest=MongoPersistenceIntegrationTest test
+```
+
+Do not point this test at `ap_agent_demo` or any other database containing data you need. The integration test is skipped by the regular test suite unless the explicit system property is set.
+
+## Optional local llama.cpp AI
+
+AI chat/explanations are off unless explicitly enabled. No models or server binaries are downloaded by the project. On Windows, the helper starts a loopback-only chat server with a fresh ephemeral bearer token and then runs the backend:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
+  -OrionRepo "C:\path\to\your\Orion"
+```
+
+It looks for Orion's expected `src-tauri\binaries\llama-server-x86_64-pc-windows-msvc.exe` and `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`. You can pass `-LlamaServerExe` and `-ModelPath` instead. The helper uses `--jinja`, a loopback ephemeral port, a per-run bearer token, and CPU inference (`-ngl 0`) by default. `-GpuLayers 99` probes device availability and falls back to CPU if it cannot verify a usable device; a compatible Vulkan build/driver is still required. GPU offload has not been verified in this Linux sandbox.
+
+For optional policy embeddings, download/place the synthetic-demo BGE model locally and explicitly request the separate sidecar:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
+  -OrionRepo "C:\path\to\your\Orion" `
+  -EnablePolicyEmbeddings `
+  -EmbeddingModelPath "C:\path\to\bge-small-en-v1.5-q8_0.gguf"
+```
+
+`-EmbeddingServerExe` can select another server binary; otherwise the chat server executable is reused. The helper binds the embedding sidecar to a second loopback ephemeral port and uses a separate ephemeral token. It enables Spring AI embeddings only after the server is healthy. If BGE is not enabled, the checked-in synthetic corpus uses deterministic lexical retrieval. If embeddings are enabled but unavailable, mismatched, or invalid, retrieval fails closed; it does not silently pretend that no retrieved chunks are authoritative.
+
+To combine the helper with Mongo, set `SPRING_PROFILES_ACTIVE=local` and the three local secret/password variables in the same PowerShell session before starting it; the helper inherits them. The live Qwen and BGE GGUFs, the Orion sidecar/DLLs, Windows startup, GPU/Vulkan use, real tool-call quality, and BGE semantic retrieval still need verification on the user's device. Keep inputs synthetic; do not send real supplier, employee, or payment data.
+
+## Idempotency, versioning, and failure behavior
+
+- `POST /api/cases` accepts an optional `Idempotency-Key` header. Repeating the same key and payload for the same authenticated owner returns the original case; reusing it with a different payload returns `409 WORKFLOW_CONFLICT`.
+- A distinct submission with the same normalized vendor/invoice number remains visible as a separate case and is flagged for review. Do not reuse an idempotency key to represent a new invoice.
+- Local Mongo uses optimistic version checks for reviewer/state writes. Structured API errors include an `X-Request-Id` response header and request ID in the body where applicable.
+- Database failures return a safe error; for ambiguous submission outcomes, inspect history and retry only with the same idempotency key. AI/RAG/PDF paths never change deterministic rules or case status.
+- Each case snapshots `synthetic-ap-rules-v1`, `synthetic-catalog-v1`, evaluation time, fictional tolerance, and its synthetic configuration source. These are demo values, not approved policy.
+
+## Case-scoped chat and PDF preview
+
+The case detail UI offers:
+
+- **Policy chat:** only the selected case summary/relevant deterministic checks and small retrieved passages from the fictional guide are provided to the local model. Responses must use exact allowed citations. Unrelated/unsupported questions abstain. Direct requests to approve, reject, post, pay, send email, or change records are blocked. Chat is read-only, has no tools, is not persisted, and is disabled until local AI is enabled.
+- **Text-PDF preview:** requester/reviewer must have access to the selected case. Uploads are limited to 2,000,000 bytes, five pages, and 25,000 extracted characters. Scanned/image-only PDFs, encrypted/invalid PDFs, and OCR are unsupported. The extracted text is a temporary human preview only: it is not stored, added to the policy corpus, sent to AI, used for triage, or attached to case history. Prompt-like document text is marked untrusted. Use synthetic PDFs only.
+
+## HTTP surface
+
+All case paths require a bearer token and server-side authorization.
+
+| Method | Path | Role | Purpose |
+|---|---|---|---|
+| `GET` | `/api/health` | Public | Basic liveness response |
+| `POST` | `/api/auth/login` | Public | Authenticate a demo user and issue a signed JWT |
+| `POST` | `/api/cases` | `REQUESTER` | Submit typed invoice fields and run deterministic checks; optional `Idempotency-Key` |
+| `GET` | `/api/cases` | Requester / reviewer | Requester sees own cases; reviewer sees the synthetic queue |
+| `GET` | `/api/cases/{id}` | Owner / reviewer | Read an authorized case and history |
+| `POST` | `/api/cases/{id}/review` | `REVIEWER` | Approve for next manual step, return, or reject |
+| `GET` | `/api/agent/status` | Requester / reviewer | Show optional local explanation harness status/bounds |
+| `POST` | `/api/cases/{id}/explanation` | Owner / reviewer | Record disabled/generated/failed explanation run; does not change checks/status |
+| `POST` | `/api/cases/{id}/chat` | Owner / reviewer | Read-only case/policy chat; disabled by default |
+| `POST` | `/api/cases/{id}/pdf-text` | Owner / reviewer | Bounded, temporary text extraction for human preview only (`multipart/form-data`, part `file`) |
 
 ## Test and build
 
-Backend tests (Java 21):
+Full backend tests (Java 21):
 
 ```bash
 cd backend
-./mvnw clean test
+./mvnw -q clean test
 ```
 
-Frontend production build (Node.js/npm):
+Frontend production build:
 
 ```bash
 cd frontend
 npm run build
 ```
 
-## Profiles and configuration
+The fixed synthetic triage evaluation reports 13/13 expected statuses with 11 human-escalation cases. The lexical RAG evaluation reports recall@3 of 5/5 supported queries and 0/1 unrelated-query leakage. Run them alone with `./mvnw -q -Dtest=SyntheticTriageEvaluationTest,SyntheticChatEvaluationTest test`. Opt-in local Mongo integration instructions are above. Real model and Windows hardware checks must be run separately and recorded as device verification, not sandbox verification.
 
-- **`sandbox` (default):** synthetic fixture catalog plus in-memory case store; no Mongo connection is initialized. Cases vanish on restart.
-- **`test`:** same in-memory behavior and test-only credentials/secrets.
-- **`local`:** Mongo-backed case store, configured for `mongodb://127.0.0.1:27017/ap_agent_demo` by default. This is an optional direct local Mongo setup; Docker is not part of the project.
+## Project boundaries and planning
 
-For the `local` profile, set `AP_AGENT_JWT_SECRET` to a locally generated Base64-encoded random secret with at least 32 decoded bytes, and set both `AP_AGENT_REQUESTER_PASSWORD` and `AP_AGENT_REVIEWER_PASSWORD`. The Mongo URI can optionally be overridden with `SPRING_DATA_MONGODB_URI`. For example, on a POSIX shell:
-
-```bash
-export AP_AGENT_JWT_SECRET="$(openssl rand -base64 32)"
-export AP_AGENT_REQUESTER_PASSWORD="choose-a-local-demo-password"
-export AP_AGENT_REVIEWER_PASSWORD="choose-another-local-demo-password"
-./mvnw -Dspring-boot.run.profiles=local spring-boot:run
-```
-
-Do not put secrets in Git. This project does not read, copy, or depend on the previous project’s ignored `server/.env` file. The sandbox fallback JWT secret is known and intended only to make the isolated demo runnable.
-
-### Optional local AI explanation harness
-
-AI is disabled unless `AP_AGENT_AI_ENABLED=true`. The backend uses Spring AI's OpenAI-compatible chat client pointed at a local llama.cpp `llama-server`; it does not install or pull a model. When starting the backend manually, also set `SPRING_AI_MODEL_CHAT=openai`; the Windows helper does this for you. This project currently uses only **Qwen2.5 3B Instruct Q4_K_M**. The Coder model is not needed for AP triage, and BGE embeddings are not used because policy RAG/document ingestion is not implemented. Keep this synthetic-only; do not send real supplier or payment data.
-
-On Windows, from the repository root, this helper starts a dedicated chat sidecar and the backend together:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 -OrionRepo "C:\path\to\your\Orion"
-```
-
-It looks for Orion's expected `src-tauri\binaries\llama-server-x86_64-pc-windows-msvc.exe`, and defaults the model to `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`. Model lookup precedence is `-ModelPath`, `LLAMA_CPP_MODEL_PATH`, `ORION_MODEL_PATH`, then that AppData default. Orion's binary is not committed: the executable and its adjacent DLLs must exist locally. You can instead pass `-LlamaServerExe "C:\full path\llama-server.exe"` and `-ModelPath "C:\full path\qwen2.5-3b-instruct-q4_k_m.gguf"`. PowerShell passes paths with spaces as single arguments. The helper binds to loopback on an ephemeral port, generates a fresh bearer token for that run (never prints or writes it), uses `--jinja`, context 4096, 2 threads, batch 512 / ubatch 128, and CPU-only `-ngl 0` by default. If you explicitly pass `-GpuLayers 99`, it probes that binary's `--list-devices` output with an eight-second timeout and falls back to `-ngl 0` when the probe fails or finds no device; successful enumeration still does not guarantee model offload, so use a build/driver with a matching backend such as Vulkan; if model initialization still fails, rerun without `-GpuLayers`. Start the frontend separately using the normal steps above.
-
-To stage Orion's uncommitted Windows sidecar, its setup guide uses [`llama-b4585-bin-win-avx2-x64.zip`](https://github.com/ggml-org/llama.cpp/releases/tag/b4585) (or the `win-noavx-x64` build for CPUs without AVX2). Extract it, keep `llama-server.exe` beside all of its `.dll` files, and either point `-LlamaServerExe` at that extracted binary or copy the executable and DLLs into `src-tauri\binaries\`, renaming the executable to `llama-server-x86_64-pc-windows-msvc.exe`. The AVX2 package is not a promise of AMD GPU support; use a Vulkan-capable build/driver for offload and rely on the helper's device probe before opting in.
-
-The helper never downloads models. Orion's model helper selects the Qwen2.5 3B Q4_K_M file for its lowest RAM tier (about 2.1 GiB) and places it under `%APPDATA%\orion\models\` on Windows. If your existing file is missing, Orion's guide points to [the Qwen2.5 3B Instruct GGUF](https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/blob/main/qwen2.5-3b-instruct-q4_k_m.gguf). The local launcher only needs that chat file; it does not start an embedding server or load BGE.
-
-| Variable | Default | Bound / purpose |
-|---|---|---|
-| `AP_AGENT_AI_ENABLED` | `false` | Opt-in switch for generated explanations; the helper sets it to `true` for its backend process |
-| `SPRING_AI_MODEL_CHAT` | `none` | Keeps Spring AI chat auto-configuration off by default; helper sets `openai` |
-| `LLAMA_CPP_BASE_URL` | `http://127.0.0.1:8081/v1` | Local OpenAI-compatible endpoint; the helper selects an ephemeral port |
-| `LLAMA_CPP_API_KEY` | unset | Local bearer token; the helper creates a fresh random token in process memory |
-| `LLAMA_CPP_CHAT_MODEL` | `qwen2.5-3b-instruct-q4_k_m` | Must match the llama-server `--alias` |
-| `LLAMA_CPP_SERVER_EXE` | unset | Optional full executable path; alternatively pass `-OrionRepo` |
-| `LLAMA_CPP_MODEL_PATH` | unset | Optional model-path override used by the Windows helper; takes precedence over `ORION_MODEL_PATH` and the AppData default |
-| `AP_AGENT_AI_MAX_TOOL_CALLS` | `4` | Allowed range: 1–12 total read-tool calls per explanation |
-| `AP_AGENT_AI_MAX_TOOL_ROUNDS` | `3` | Allowed range: 1–5 tool rounds (model calls are capped at rounds + 1) |
-| `AP_AGENT_AI_TIMEOUT_SECONDS` | `30` | Allowed range: 1–120 seconds per model HTTP request; the helper uses 120 for local CPU inference |
-
-The helper defaults to CPU inference. AMD offload is not assumed: if you request `-GpuLayers 99`, the helper checks the selected binary's device list and falls back to CPU when it cannot verify an available device; a compatible Vulkan build and driver are still required. Only case-scoped vendor, PO, and receipt reads are exposed. Tool outputs are capped, every generated result is schema/evidence/status checked, and failures are persisted as non-success runs without changing deterministic checks or case status. There is no AI UI yet; use the authenticated API endpoints below. A live model/tool-call run remains to be verified on your Windows machine.
-
-## HTTP surface
-
-All case endpoints require a bearer token. Authorization is enforced by Spring Security and the service layer.
-
-| Method | Path | Role | Purpose |
-|---|---|---|---|
-| `GET` | `/api/health` | Public | Basic liveness response |
-| `POST` | `/api/auth/login` | Public | Authenticate a seeded demo user and issue a signed JWT |
-| `POST` | `/api/cases` | `REQUESTER` | Submit typed invoice fields, run deterministic checks, create a case |
-| `GET` | `/api/cases` | `REQUESTER`, `REVIEWER` | Requesters see their cases; reviewers see the full synthetic queue |
-| `GET` | `/api/cases/{id}` | `REQUESTER`, `REVIEWER` | Read a case; requesters cannot read another owner’s case |
-| `POST` | `/api/cases/{id}/review` | `REVIEWER` | Record approve-for-next-step, return, or reject |
-| `GET` | `/api/agent/status` | `REQUESTER`, `REVIEWER` | Report whether the optional explanation engine is enabled and its configured bounds |
-| `POST` | `/api/cases/{id}/explanation` | Case owner or `REVIEWER` | Record a disabled, generated, or failed explanation run; never changes deterministic status/checks |
-
-After submitting a case, call `POST /api/cases/{id}/explanation` with its ID and bearer token. With the default setting it records a `DISABLED` run; when enabled, successful, unavailable, invalid-output, tool-limit, and stale-case outcomes are recorded separately.
-
-Example login and clean invoice submission (POSIX shell):
-
-```bash
-TOKEN=$(curl -s http://localhost:8080/api/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"requester","password":"requester-demo-only"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["accessToken"])')
-
-curl -s http://localhost:8080/api/cases \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "invoiceNumber":"SYN-API-001",
-    "vendorId":"V-100",
-    "purchaseOrderNumber":"PO-1001",
-    "invoiceDate":"2026-12-01",
-    "currencyCode":"INR",
-    "lines":[{"poLineId":"LINE-1","description":"Printer paper","quantity":10,"unitPrice":100.00,"lineAmount":1000.00}],
-    "subtotal":1000.00,
-    "taxAmount":180.00,
-    "totalAmount":1180.00
-  }'
-```
-
-Money fields are represented as Java `BigDecimal`. The backend is the authoritative calculator; browser previews are for convenience only. Invalid/missing finance evidence fails closed into `NEEDS_INFORMATION` or `ON_HOLD`. Duplicate normalized `(vendorId, invoiceNumber)` submissions are recorded as separate cases and the later case is held for review; request idempotency keys are not implemented yet.
-
-## Deterministic checks and safety boundary
-
-- Required header and line fields, positive amounts/quantities, line arithmetic, and subtotal/total reconciliation.
-- Duplicate detection by trimmed, case-insensitive vendor/invoice number.
-- Vendor status, PO vendor linkage, currency match, PO line match, received quantity, and price variance against synthetic catalog data.
-- Split invoice lines are aggregated by PO line before comparing with received quantity.
-- Reviewer-only actions, reasons for return/reject, terminal-state checks, and time-stamped actor-attributed history events.
-- The optional model can only explain completed checks and recommend the deterministic next-step label; output that changes status/next step or cites an unlisted evidence reference is rejected.
-- No model output can influence checks; no invoice posting, payment, supplier-email, bank-detail, or other financial write endpoint/tool exists.
-
-See [`DESIGN.md`](DESIGN.md), [`TECH_STACK_AND_PHASES.md`](TECH_STACK_AND_PHASES.md), [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md), and [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md) for the boundary, actual behavior, and next phases.
+- Synthetic finance catalog and policy guide only. No production supplier/customer data or real accounting policy is included.
+- No automatic approve/post/pay/email/bank actions; human review remains the decision point.
+- Reconciliation and budget variance are deferred separate domain modules, not part of this AP project milestone.
+- Project feature planning is in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md), separate from invoice cases in the application.
+- Actual verified behavior and limits are in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md); architectural decisions and remaining gates are in [`TECH_STACK_AND_PHASES.md`](TECH_STACK_AND_PHASES.md).

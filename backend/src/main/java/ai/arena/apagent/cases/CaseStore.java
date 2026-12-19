@@ -8,6 +8,8 @@ public interface CaseStore {
 
     Optional<InvoiceCase> findById(String id);
 
+    Optional<InvoiceCase> findByIdempotencyDigest(String digest);
+
     List<InvoiceCase> findAll();
 
     boolean existsByVendorInvoiceKey(String vendorInvoiceKey);

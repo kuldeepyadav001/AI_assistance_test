@@ -27,6 +27,13 @@ public class MongoCaseStore implements CaseStore {
     }
 
     @Override
+    public Optional<InvoiceCase> findByIdempotencyDigest(String digest) {
+        return digest == null || digest.isBlank()
+                ? Optional.empty()
+                : repository.findByIdempotencyDigest(digest);
+    }
+
+    @Override
     public List<InvoiceCase> findAll() {
         return repository.findAll().stream()
                 .sorted(Comparator.comparing(InvoiceCase::createdAt).reversed())

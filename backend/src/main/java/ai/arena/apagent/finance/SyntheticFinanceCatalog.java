@@ -33,6 +33,11 @@ public class SyntheticFinanceCatalog implements FinanceCatalog {
     );
 
     @Override
+    public String version() {
+        return "synthetic-catalog-v1";
+    }
+
+    @Override
     public Optional<Vendor> findVendor(String vendorId) {
         return Optional.ofNullable(vendorId == null ? null : vendors.get(normalize(vendorId)));
     }

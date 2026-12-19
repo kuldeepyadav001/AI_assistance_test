@@ -1,15 +1,37 @@
-# Keep local environment files and credentials out of Git.
-**/.env
-**/.env.*
-!**/.env.example
-
-# Dependencies and generated output.
-**/node_modules/
-**/dist/
-**/coverage/
-**/target/
-**/.vite/
-
-# Logs and OS files.
-*.log
+# Python / IDE / OS artifacts
+__pycache__/
+*.py[cod]
 .DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+*.swp
+
+# Local environment and generated credentials
+.env
+.env.*
+!.env.example
+secrets/
+
+# Build outputs and installed dependencies
+backend/target/
+frontend/node_modules/
+frontend/dist/
+
+# Local model weights and runtime data
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.onnx
+models/
+data/
+logs/
+
+# Local-only test and coverage artifacts
+*.log
+*.tmp
+*.coverage
+.coverage.*
+htmlcov/

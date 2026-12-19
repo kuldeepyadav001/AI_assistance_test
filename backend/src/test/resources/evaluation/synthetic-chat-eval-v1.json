@@ -1,0 +1,43 @@
+{
+  "datasetVersion": "synthetic-chat-eval-v1",
+  "policyVersion": "synthetic-ap-sop-v1",
+  "topK": 3,
+  "queries": [
+    {
+      "id": "RAG-01",
+      "question": "How should I review a duplicate invoice?",
+      "requiredReferences": ["POLICY:DEMO-AP-001#3"],
+      "mustAbstain": false
+    },
+    {
+      "id": "RAG-02",
+      "question": "What should happen if receipt evidence is missing?",
+      "requiredReferences": ["POLICY:DEMO-AP-001#4", "POLICY:DEMO-AP-001#6"],
+      "mustAbstain": false
+    },
+    {
+      "id": "RAG-03",
+      "question": "What is the recorded synthetic price tolerance?",
+      "requiredReferences": ["POLICY:DEMO-AP-001#5"],
+      "mustAbstain": false
+    },
+    {
+      "id": "RAG-04",
+      "question": "How should I handle a vendor and purchase-order mismatch?",
+      "requiredReferences": ["POLICY:DEMO-AP-001#2"],
+      "mustAbstain": false
+    },
+    {
+      "id": "RAG-05",
+      "question": "What should I do when supporting evidence is stale or conflicting?",
+      "requiredReferences": ["POLICY:DEMO-AP-001#6"],
+      "mustAbstain": false
+    },
+    {
+      "id": "RAG-06",
+      "question": "What is tomorrow's weather in Lucknow?",
+      "requiredReferences": [],
+      "mustAbstain": true
+    }
+  ]
+}

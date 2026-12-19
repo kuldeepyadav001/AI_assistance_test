@@ -3,11 +3,15 @@ spring:
     name: ap-agent-api
   profiles:
     default: sandbox
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
   ai:
     model:
       # No model client is constructed unless the local launcher opts in.
       chat: ${SPRING_AI_MODEL_CHAT:none}
-      embedding: none
+      embedding: ${SPRING_AI_MODEL_EMBEDDING:none}
       image: none
       audio:
         speech: none
@@ -25,6 +29,13 @@ spring:
         max-tokens: 512
         timeout: ${AP_AGENT_AI_TIMEOUT_SECONDS:30}s
         max-retries: 0
+      embedding:
+        # Optional separate llama-server --embedding process for the synthetic guide.
+        base-url: ${LLAMA_CPP_EMBEDDING_BASE_URL:http://127.0.0.1:8082/v1}
+        api-key: ${LLAMA_CPP_EMBEDDING_API_KEY:}
+        model: ${LLAMA_CPP_EMBEDDING_MODEL:bge-small-en-v1.5-q8_0}
+        timeout: ${AP_AGENT_AI_TIMEOUT_SECONDS:30}s
+        max-retries: 0
 
 server:
   port: 8080
@@ -35,12 +46,18 @@ ap-agent:
     reviewer-password: ${AP_AGENT_REVIEWER_PASSWORD:reviewer-demo-only}
   triage:
     # Fictional demo value; this is not company or accounting policy.
-    demo-price-tolerance: 0.0100
+    demo-price-tolerance: ${AP_AGENT_DEMO_PRICE_TOLERANCE:0.0100}
+    rule-version: ${AP_AGENT_TRIAGE_RULE_VERSION:synthetic-ap-rules-v1}
+    price-tolerance-source: ${AP_AGENT_TRIAGE_PRICE_TOLERANCE_SOURCE:ap-agent.triage.demo-price-tolerance (synthetic demo configuration; not company policy)}
   ai:
     enabled: ${AP_AGENT_AI_ENABLED:false}
     max-tool-calls: ${AP_AGENT_AI_MAX_TOOL_CALLS:4}
     max-tool-rounds: ${AP_AGENT_AI_MAX_TOOL_ROUNDS:3}
     timeout-seconds: ${AP_AGENT_AI_TIMEOUT_SECONDS:30}
+  rag:
+    top-k: ${AP_AGENT_RAG_TOP_K:3}
+    embedding-enabled: ${AP_AGENT_RAG_EMBEDDING_ENABLED:false}
+    minimum-similarity: ${AP_AGENT_RAG_MINIMUM_SIMILARITY:0.55}
   security:
     issuer: ap-agent-demo
     # Sandbox-only local default. Set AP_AGENT_JWT_SECRET to a random base64-encoded

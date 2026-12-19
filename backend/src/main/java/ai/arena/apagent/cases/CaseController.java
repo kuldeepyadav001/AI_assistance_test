@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,8 +27,12 @@ public class CaseController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('REQUESTER')")
-    public InvoiceCase submit(@Valid @RequestBody InvoiceSubmissionRequest request, Authentication authentication) {
-        return service.submit(authentication.getName(), request);
+    public InvoiceCase submit(
+            @Valid @RequestBody InvoiceSubmissionRequest request,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+            Authentication authentication
+    ) {
+        return service.submit(authentication.getName(), request, idempotencyKey);
     }
 
     @GetMapping

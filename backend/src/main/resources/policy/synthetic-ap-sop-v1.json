@@ -1,0 +1,56 @@
+[
+  {
+    "reference": "POLICY:DEMO-AP-001#1",
+    "title": "Synthetic AP review guide",
+    "section": "1 — Human review boundary",
+    "sourceVersion": "synthetic-ap-sop-v1",
+    "effectiveDate": "2026-01-01",
+    "text": "This fictional demonstration guide supports invoice exception triage only. Deterministic checks and cited records are evidence, not an approval. A reviewer makes the next-step decision. The demo never posts an invoice, moves money, contacts a supplier, or changes finance records.",
+    "validThrough": null
+  },
+  {
+    "reference": "POLICY:DEMO-AP-001#2",
+    "title": "Synthetic AP review guide",
+    "section": "2 — Vendor and purchase-order matching",
+    "sourceVersion": "synthetic-ap-sop-v1",
+    "effectiveDate": "2026-01-01",
+    "text": "Compare the invoice vendor with the purchase-order vendor, verify currency and purchase-order line identifiers, and use the cited record values. A missing, inactive, conflicting, or unknown vendor or purchase order needs human review; do not infer a match.",
+    "validThrough": null
+  },
+  {
+    "reference": "POLICY:DEMO-AP-001#3",
+    "title": "Synthetic AP review guide",
+    "section": "3 — Duplicate screening",
+    "sourceVersion": "synthetic-ap-sop-v1",
+    "effectiveDate": "2026-01-01",
+    "text": "A normalized vendor identifier and invoice number match is a duplicate warning for review. Keep distinct submissions visible. A duplicate warning is not an automatic rejection and must not hide either case. An Idempotency-Key retry of the same request is different from a new invoice case.",
+    "validThrough": null
+  },
+  {
+    "reference": "POLICY:DEMO-AP-001#4",
+    "title": "Synthetic AP review guide",
+    "section": "4 — Receipt evidence",
+    "sourceVersion": "synthetic-ap-sop-v1",
+    "effectiveDate": "2026-01-01",
+    "text": "Compare combined invoiced quantity for each purchase-order line with recorded receipt quantity. If receipt evidence is missing, request evidence or route to a person; do not assume delivery. If invoiced quantity exceeds received quantity, hold for human review.",
+    "validThrough": null
+  },
+  {
+    "reference": "POLICY:DEMO-AP-001#5",
+    "title": "Synthetic AP review guide",
+    "section": "5 — Price and amount checks",
+    "sourceVersion": "synthetic-ap-sop-v1",
+    "effectiveDate": "2026-01-01",
+    "text": "Check arithmetic and compare invoice line prices with the cited purchase-order line in the same currency. The application's recorded price tolerance is a fictional demo setting only, not approved finance policy. Use the tolerance snapshot stored on the case; never invent a threshold or convert currencies.",
+    "validThrough": null
+  },
+  {
+    "reference": "POLICY:DEMO-AP-001#6",
+    "title": "Synthetic AP review guide",
+    "section": "6 — Missing or conflicting evidence",
+    "sourceVersion": "synthetic-ap-sop-v1",
+    "effectiveDate": "2026-01-01",
+    "text": "If supporting evidence is absent, stale, or conflicting, say what is missing and abstain from a definitive policy conclusion. Keep the invoice case reviewable and request clarification through the normal human workflow.",
+    "validThrough": null
+  }
+]

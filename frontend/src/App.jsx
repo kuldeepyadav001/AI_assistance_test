@@ -30,7 +30,8 @@ const CHECK_LABELS = {
 
 async function api(path, { token, headers: customHeaders, ...options } = {}) {
   const headers = new Headers(customHeaders || {});
-  if (options.body && !headers.has('Content-Type')) {
+  const multipartBody = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (options.body && !multipartBody && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   if (token) headers.set('Authorization', `Bearer ${token}`);
@@ -47,9 +48,15 @@ async function api(path, { token, headers: customHeaders, ...options } = {}) {
   }
   if (!response.ok) {
     const message = data?.message || data?.error || `Request failed (${response.status}).`;
-    throw new Error(message);
+    const requestReference = data?.requestId ? ` (Request ID: ${data.requestId})` : '';
+    throw new Error(`${message}${requestReference}`);
   }
   return data;
+}
+
+function createIdempotencyKey() {
+  return globalThis.crypto?.randomUUID?.()
+    || `ap-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 }
 
 function money(value, currency = 'INR') {
@@ -96,6 +103,10 @@ function actionLabel(action) {
     APPROVE_FOR_NEXT_STEP: 'Approved for next manual step',
     RETURN: 'Returned to requester',
     REJECT: 'Rejected',
+    AI_EXPLANATION_GENERATED: 'AI explanation recorded',
+    AI_EXPLANATION_DISABLED: 'AI explanation unavailable by configuration',
+    AI_EXPLANATION_FAILED: 'AI explanation failed safely',
+    AI_EXPLANATION_STALE: 'AI explanation discarded after case change',
   }[action] || String(action || '').replaceAll('_', ' ').toLowerCase();
 }
 
@@ -345,12 +356,15 @@ function MetricCard({ label, value, tone, detail, symbol }) {
   );
 }
 
-function CaseDetail({ item, loading, error, isReviewer, onBack, onReview }) {
+function CaseDetail({ item, loading, error, isReviewer, onBack, onReview, agentStatus, agentStatusError, explanationBusy, explanationError, onExplain, onChat, onExtractPdf }) {
   if (loading) return <div className="detail-loading"><span className="spinner" /> Loading case detail…</div>;
   if (error) return <div className="banner banner-error"><strong>Case unavailable.</strong> {error} <button onClick={onBack} className="inline-link">Back to cases</button></div>;
   if (!item) return null;
 
   const invoice = item.invoice || {};
+  const metadata = item.triageMetadata;
+  const tolerance = metadata?.priceTolerance == null ? null : Number(metadata.priceTolerance);
+  const tolerancePercent = tolerance != null && Number.isFinite(tolerance) ? `${(tolerance * 100).toFixed(2)}%` : null;
   const isFinal = ['APPROVED_FOR_NEXT_STEP', 'RETURNED', 'REJECTED'].includes(item.status);
   return (
     <>
@@ -412,7 +426,7 @@ function CaseDetail({ item, loading, error, isReviewer, onBack, onReview }) {
         </section>
 
         <section className="panel checks-panel">
-          <div className="panel-heading"><div><h2>Deterministic checks</h2><p>{item.checks?.length || 0} checks · no LLM used</p></div><span className="rule-chip">RULE ENGINE</span></div>
+          <div className="panel-heading"><div><h2>Deterministic checks</h2><p>{item.checks?.length || 0} checks · no LLM used{metadata?.ruleVersion ? ` · ${metadata.ruleVersion}` : ''}</p></div><span className="rule-chip">RULE ENGINE</span></div>
           <div className="checks-list">
             {(item.checks || []).map((check, index) => (
               <article className="check-card" key={`${check.code}-${index}`}>
@@ -430,9 +444,16 @@ function CaseDetail({ item, loading, error, isReviewer, onBack, onReview }) {
             ))}
             {!item.checks?.length && <p className="empty-checks">No check results are attached to this case.</p>}
           </div>
-          <div className="tolerance-footnote"><span>◇</span><span>Demo rule only: price differences use a fictional 1.00% tolerance, not an approved finance policy.</span></div>
+          <div className="tolerance-footnote"><span>◇</span><span>{metadata
+            ? `Recorded evaluation: rule ${metadata.ruleVersion}, catalog ${metadata.catalogVersion}, ${displayDate(metadata.evaluatedAt, true)}. Price tolerance: ${tolerancePercent || 'not recorded'} from ${metadata.priceToleranceSource}. Synthetic demo setting only; not approved company policy.`
+            : 'Legacy case: a rule/catalog version snapshot was not recorded. The displayed checks remain historical results, not approved finance policy.'}</span></div>
         </section>
       </div>
+
+      <AgentPanel item={item} status={agentStatus} statusError={agentStatusError}
+        busy={explanationBusy} error={explanationError} onExplain={onExplain} />
+      <CaseChatPanel key={item.id} item={item} status={agentStatus} statusError={agentStatusError} onChat={onChat} />
+      <PdfTextPreviewPanel key={`pdf-${item.id}`} item={item} onExtractPdf={onExtractPdf} />
 
       <section className="panel timeline-panel">
         <div className="panel-heading"><div><h2>Case history</h2><p>Time-stamped events and reviewer decisions</p></div><span className="history-count">{item.events?.length || 0} events</span></div>
@@ -448,6 +469,201 @@ function CaseDetail({ item, loading, error, isReviewer, onBack, onReview }) {
         </div>
       </section>
     </>
+  );
+}
+
+function AgentPanel({ item, status, statusError, busy, error, onExplain }) {
+  const runs = [...(item.agentRuns || [])].reverse();
+  const enabled = Boolean(status?.enabled);
+  const statusLabel = status
+    ? (enabled ? 'LOCAL MODEL ENABLED' : 'DISABLED BY DEFAULT')
+    : statusError ? 'STATUS UNKNOWN' : 'CHECKING STATUS';
+  return (
+    <section className="panel agent-panel">
+      <div className="panel-heading">
+        <div><h2>AI explanation</h2><p>Optional, read-only assistance · deterministic checks remain authoritative</p></div>
+        <span className={`agent-status-chip ${status ? (enabled ? 'agent-enabled' : 'agent-disabled') : 'agent-unknown'}`}>
+          {statusLabel}
+        </span>
+      </div>
+      <div className="agent-panel-controls">
+        <div className="agent-config-copy">
+          {status ? <>
+            <strong>{status.model}</strong>
+            <span>{enabled ? 'The local endpoint is configured; reachability is checked when requested.' : 'Enable the local provider to generate an explanation.'}</span>
+            <small>{status.provider} · Up to {status.maxModelCalls} model calls · {status.maxToolCalls} read calls · {status.maxToolRounds} rounds · {status.timeoutSeconds}s timeout</small>
+          </> : <span>{statusError || 'Checking local AI configuration…'}</span>}
+        </div>
+        <button type="button" className="secondary-button" onClick={() => onExplain(item.id)} disabled={busy}>
+          {busy ? 'Requesting…' : 'Request explanation'}
+        </button>
+      </div>
+      {statusError && <div className="inline-error agent-inline-error" role="alert">Could not load AI status: {statusError}</div>}
+      {error && <div className="inline-error agent-inline-error" role="alert">{error}</div>}
+      <div className="agent-runs" aria-live="polite">
+        {runs.length ? runs.map((run, index) => (
+          <article className="agent-run-card" key={`${run.at}-${index}`}>
+            <div className="agent-run-heading">
+              <strong>{String(run.status || 'UNKNOWN').replaceAll('_', ' ')}</strong>
+              <span>{displayDate(run.at, true)}</span>
+            </div>
+            <div className="agent-run-meta">{run.provider} · {run.model} · {run.modelCalls} model calls · {run.toolCalls} read calls</div>
+            {run.summary && <p className="agent-run-summary">{run.summary}</p>}
+            {run.failureMessage && <p className="agent-run-failure">{run.failureMessage}</p>}
+            {!!run.evidenceRefs?.length && <div className="evidence-list" aria-label="AI evidence references">
+              {run.evidenceRefs.map((ref) => <span key={ref} className="evidence-chip">{ref}</span>)}
+            </div>}
+            {!!run.uncertainties?.length && <ul className="agent-uncertainties">
+              {run.uncertainties.map((uncertainty, itemIndex) => <li key={`${itemIndex}-${uncertainty}`}>{uncertainty}</li>)}
+            </ul>}
+            {!!run.toolTrace?.length && <div className="agent-tool-trace">
+              {run.toolTrace.map((trace, traceIndex) => (
+                <div className="agent-tool-row" key={`${trace.toolName}-${traceIndex}`}>
+                  <code>{trace.toolName}</code><span>{String(trace.status).replaceAll('_', ' ')}</span><small>{trace.elapsedMillis} ms</small>
+                </div>
+              ))}
+            </div>}
+          </article>
+        )) : <p className="agent-empty">No explanation runs recorded. A disabled or failed request never changes invoice checks or case status.</p>}
+      </div>
+    </section>
+  );
+}
+
+function CaseChatPanel({ item, status, statusError, onChat }) {
+  const [question, setQuestion] = useState('');
+  const [messages, setMessages] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const enabled = Boolean(status?.enabled);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    const trimmed = question.trim();
+    if (!trimmed || busy || !enabled) return;
+    setMessages((previous) => [...previous, { role: 'user', text: trimmed }]);
+    setQuestion('');
+    setBusy(true);
+    setError('');
+    try {
+      const response = await onChat(item.id, trimmed);
+      setMessages((previous) => [...previous, { role: 'assistant', response }]);
+    } catch (chatError) {
+      setError(chatError.message || 'The case chat could not complete.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel case-chat-panel">
+      <div className="panel-heading">
+        <div><h2>Case-scoped policy chat</h2><p>Only this case and retrieved synthetic guide passages · no tools or workflow actions</p></div>
+        <span className={`agent-status-chip ${enabled ? 'agent-enabled' : 'agent-disabled'}`}>{enabled ? 'LOCAL MODEL ENABLED' : 'DISABLED BY DEFAULT'}</span>
+      </div>
+      <div className="chat-safety-note">Responses are read-only and must cite case evidence or the versioned synthetic guide. They cannot approve, post, pay, or email.</div>
+      {!enabled && <div className="chat-disabled-note" role="status">{statusError || 'Enable the optional local model to ask a question. The deterministic checks remain available above.'}</div>}
+      <div className="chat-transcript" aria-live="polite">
+        {messages.map((message, index) => (
+          <article className={`chat-message chat-${message.role}`} key={`${message.role}-${index}`}>
+            <span className="chat-speaker">{message.role === 'user' ? 'YOU' : 'CASE ASSISTANT'}</span>
+            {message.role === 'user' ? <p>{message.text}</p> : <>
+              <p>{message.response.answer}</p>
+              {!!message.response.policySources?.length && <div className="chat-source-list">
+                {message.response.policySources.map((source) => (
+                  <div className="chat-source" key={source.reference}>
+                    <strong>{source.reference}</strong><span>{source.title} · {source.section}</span>
+                    <small>{source.sourceVersion} · effective {source.effectiveDate}{source.validThrough ? ` · valid through ${source.validThrough}` : ''}</small>
+                  </div>
+                ))}
+              </div>}
+              {!!message.response.caseEvidenceRefs?.length && <div className="evidence-list" aria-label="Case evidence citations">
+                {message.response.caseEvidenceRefs.map((ref) => <span key={ref} className="evidence-chip">{ref}</span>)}
+              </div>}
+              {!!message.response.uncertainties?.length && <ul className="agent-uncertainties">
+                {message.response.uncertainties.map((uncertainty, uncertaintyIndex) => <li key={`${uncertaintyIndex}-${uncertainty}`}>{uncertainty}</li>)}
+              </ul>}
+              <span className={`chat-result-label chat-result-${String(message.response.status || '').toLowerCase()}`}>
+                {String(message.response.status || 'RESPONSE').replaceAll('_', ' ')}
+              </span>
+            </>}
+          </article>
+        ))}
+        {!messages.length && <p className="chat-empty">Try: “Why is this invoice on hold?” or “Which receipt evidence is missing?”</p>}
+      </div>
+      {error && <div className="inline-error agent-inline-error" role="alert">{error}</div>}
+      <form className="chat-composer" onSubmit={submit}>
+        <label className="visually-hidden" htmlFor={`case-chat-${item.id}`}>Ask about this case</label>
+        <textarea id={`case-chat-${item.id}`} maxLength={500} rows={2} value={question}
+          onChange={(event) => setQuestion(event.target.value)} placeholder="Ask about this case or the synthetic AP guide…" disabled={!enabled || busy} />
+        <div className="chat-composer-footer"><span>{question.length}/500</span>
+          <button type="submit" className="primary-button" disabled={!enabled || busy || !question.trim()}>{busy ? 'Thinking…' : 'Ask'} <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function PdfTextPreviewPanel({ item, onExtractPdf }) {
+  const [file, setFile] = useState(null);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const chooseFile = (event) => {
+    const selected = event.target.files?.[0] || null;
+    setResult(null);
+    setError('');
+    if (selected && selected.size > 2_000_000) {
+      setFile(null);
+      setError('This demo accepts PDF files up to 2,000,000 bytes.');
+      event.target.value = '';
+      return;
+    }
+    setFile(selected);
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!file || busy) return;
+    setBusy(true);
+    setError('');
+    setResult(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      setResult(await onExtractPdf(item.id, formData));
+    } catch (extractError) {
+      setError(extractError.message || 'The PDF could not be extracted.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="panel pdf-preview-panel">
+      <div className="panel-heading">
+        <div><h2>Synthetic text-PDF preview</h2><p>Human inspection only · no OCR · does not become case evidence</p></div>
+        <span className="pdf-preview-chip">PREVIEW ONLY</span>
+      </div>
+      <div className="pdf-safety-note">Use synthetic sample PDFs only. Up to 2 MB, five pages, and 25,000 extracted characters. Text is treated as untrusted, never sent to chat or stored, and cannot alter checks or case status.</div>
+      <form className="pdf-upload-form" onSubmit={submit}>
+        <label className="pdf-file-picker" htmlFor={`pdf-file-${item.id}`}>
+          <span aria-hidden="true">↥</span><span>{file ? file.name : 'Choose a small PDF file'}</span>
+          <small>{file ? `${Math.max(1, Math.round(file.size / 1024))} KB` : 'Text-based PDF only · maximum 2 MB'}</small>
+        </label>
+        <input id={`pdf-file-${item.id}`} type="file" accept=".pdf,application/pdf" onChange={chooseFile} disabled={busy} />
+        <button type="submit" className="secondary-button pdf-extract-button" disabled={!file || busy}>
+          {busy ? 'Extracting…' : 'Preview text'}
+        </button>
+      </form>
+      {error && <div className="inline-error pdf-inline-error" role="alert">{error}</div>}
+      {result && <div className="pdf-extraction-result" aria-live="polite">
+        <div className="pdf-result-heading"><strong>Text extracted for this preview</strong><span>{result.pageCount} pages · {result.extractedCharacters.toLocaleString()} characters</span></div>
+        <p>{result.notice}</p>
+        <pre>{result.text}</pre>
+      </div>}
+    </section>
   );
 }
 
@@ -489,6 +705,7 @@ function InvoiceForm({ onCancel, onCreate }) {
   const [form, setForm] = useState(SAMPLE_INVOICES.clean);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [submissionAttempt, setSubmissionAttempt] = useState({ signature: '', idempotencyKey: '' });
   const lines = form.lines;
   const subtotal = lines.reduce((sum, line) => sum + Number(lineAmount(line)), 0).toFixed(2);
   const total = (Number(subtotal) + Number(form.taxAmount || 0)).toFixed(2);
@@ -524,8 +741,13 @@ function InvoiceForm({ onCancel, onCreate }) {
       taxAmount: Number(form.taxAmount || 0).toFixed(2),
       totalAmount: total,
     };
+    const signature = JSON.stringify(payload);
+    const idempotencyKey = submissionAttempt.signature === signature && submissionAttempt.idempotencyKey
+      ? submissionAttempt.idempotencyKey
+      : createIdempotencyKey();
+    setSubmissionAttempt({ signature, idempotencyKey });
     try {
-      await onCreate(payload);
+      await onCreate(payload, idempotencyKey);
     } catch (submitError) {
       setError(submitError.message || 'The invoice could not be submitted.');
     } finally {
@@ -652,6 +874,10 @@ export default function App() {
   const [actionDialog, setActionDialog] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [agentStatus, setAgentStatus] = useState(null);
+  const [agentStatusError, setAgentStatusError] = useState('');
+  const [explanationBusy, setExplanationBusy] = useState(false);
+  const [explanationError, setExplanationError] = useState('');
 
   const isReviewer = Boolean(session?.roles?.includes('ROLE_REVIEWER'));
 
@@ -662,6 +888,21 @@ export default function App() {
     setCaseListError('');
     return sorted;
   };
+
+  useEffect(() => {
+    if (!session) {
+      setAgentStatus(null);
+      setAgentStatusError('');
+      return undefined;
+    }
+    let active = true;
+    setAgentStatus(null);
+    setAgentStatusError('');
+    api('/api/agent/status', { token: session.accessToken })
+      .then((status) => { if (active) setAgentStatus(status); })
+      .catch((error) => { if (active) setAgentStatusError(error.message || 'Could not read local AI configuration.'); });
+    return () => { active = false; };
+  }, [session]);
 
   useEffect(() => {
     if (!session) return undefined;
@@ -697,6 +938,7 @@ export default function App() {
     setSelectedCase(null);
     setLoadingDetail(true);
     setDetailError('');
+    setExplanationError('');
     try {
       const result = await api(`/api/cases/${encodeURIComponent(id)}`, { token: session.accessToken });
       setSelectedCase(result);
@@ -707,8 +949,47 @@ export default function App() {
     }
   };
 
-  const createCase = async (payload) => {
-    const created = await api('/api/cases', { token: session.accessToken, method: 'POST', body: JSON.stringify(payload) });
+  const requestExplanation = async (id) => {
+    if (!session || explanationBusy) return;
+    setExplanationBusy(true);
+    setExplanationError('');
+    try {
+      const updated = await api(`/api/cases/${encodeURIComponent(id)}/explanation`, {
+        token: session.accessToken,
+        method: 'POST',
+      });
+      setSelectedCase(updated);
+      try {
+        await refreshCases(session.accessToken);
+      } catch (refreshError) {
+        setCaseListError(refreshError.message || 'The explanation was recorded, but the case queue could not be refreshed.');
+      }
+    } catch (error) {
+      setExplanationError(error.message || 'The explanation request could not be completed.');
+    } finally {
+      setExplanationBusy(false);
+    }
+  };
+
+  const requestChat = async (id, question) => api(`/api/cases/${encodeURIComponent(id)}/chat`, {
+    token: session.accessToken,
+    method: 'POST',
+    body: JSON.stringify({ question }),
+  });
+
+  const requestPdfText = async (id, formData) => api(`/api/cases/${encodeURIComponent(id)}/pdf-text`, {
+    token: session.accessToken,
+    method: 'POST',
+    body: formData,
+  });
+
+  const createCase = async (payload, idempotencyKey) => {
+    const created = await api('/api/cases', {
+      token: session.accessToken,
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
+      body: JSON.stringify(payload),
+    });
     setSelectedCase(created);
     setScreen('detail');
     try {
@@ -749,6 +1030,7 @@ export default function App() {
     setActionDialog(null);
     setScreen('cases');
     setLoginError('');
+    setExplanationError('');
   };
 
   if (!session) return <LoginScreen onLogin={login} busy={loginBusy} error={loginError} />;
@@ -783,6 +1065,8 @@ export default function App() {
             <InvoiceForm onCancel={() => setScreen('cases')} onCreate={createCase} />
           ) : screen === 'detail' ? (
             <CaseDetail item={selectedCase} loading={loadingDetail} error={detailError} isReviewer={isReviewer}
+              agentStatus={agentStatus} agentStatusError={agentStatusError} explanationBusy={explanationBusy}
+              explanationError={explanationError} onExplain={requestExplanation} onChat={requestChat} onExtractPdf={requestPdfText}
               onBack={() => { setSelectedCase(null); setScreen('cases'); }} onReview={(action) => { setActionError(''); setActionDialog(action); }} />
           ) : (
             <CaseList cases={cases} isReviewer={isReviewer} loading={loadingCases} error={caseListError}

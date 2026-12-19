@@ -1,17 +1,19 @@
 # AP Agent — Recommended Tech Stack and Build Phases
 
 **Backend decision:** Spring Boot + Spring AI, based on your existing Spring experience.
-**Sandbox toolchain check:** Corretto 21 and Node/npm are available; the project uses Spring Boot 4.2.0, Maven Wrapper, Spring AI 2.1.0, and React + Vite. Backend tests compile the OpenAI-compatible adapter and exercise a local HTTP stub (route, bearer auth, tools payload, and no forced `tool_choice`); no live MongoDB service or real llama.cpp/model round-trip has been tested.
+**Sandbox toolchain check:** Java 21 and Node/npm are available; the project uses Spring Boot 4.2.0, Maven Wrapper, Spring AI 2.1.0, PDFBox 3.0.8, and React + Vite. Sandbox MongoDB integration tests run against a dedicated test database. The OpenAI-compatible adapter is exercised with a local HTTP stub; a real Windows llama.cpp/Qwen/BGE round-trip remains a device-only check.
 **Working directory:** repository root.
 **Project boundary:** synthetic AP workflow only; no production ERP, bank, or supplier data.
 
 ## Current implementation snapshot
 
-- **Phase 0:** the draft synthetic contract is in [`PHASE0_WORKFLOW_SPEC.md`](PHASE0_WORKFLOW_SPEC.md). The 1.00% price threshold and all fixtures are assumptions for this demo only—not approved company rules.
-- **Phase 1:** deterministic backend API and React/Vite demo UI are implemented. The default profile uses synthetic records and in-memory case storage; a Mongo-backed `local` profile is present but not yet integration-tested against a running MongoDB server.
-- **Phase 2 (partial):** Spring AI's OpenAI-compatible client targets local llama.cpp behind a disabled-by-default explanation harness with case-scoped read tools, structured-output/evidence validation, request/tool bounds, and fail-closed tests. Actual local `llama-server` tool calls/model behavior have not been verified; there is no explanation UI.
-- **Sandbox verification:** 54 backend unit/API tests pass with `./mvnw clean test`; the frontend production build passes `npm run build`.
-- **Not started:** policy RAG, case-scoped chat, document parsing, and future reconciliation/variance modules. Track actual behavior in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md); track proposed work separately in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
+- **Phase 0:** synthetic workflow contract is in [`PHASE0_WORKFLOW_SPEC.md`](PHASE0_WORKFLOW_SPEC.md). The 1.00% price threshold and fixtures remain assumptions for this demo only—not approved company rules.
+- **Phase 1:** deterministic API/UI, requester/reviewer workflow, structured failure responses, idempotent submissions, versioned case metadata, and a Mongo-backed `local` profile are implemented. Mongo restart persistence and an opt-in dedicated-database concurrency test have been verified in the sandbox.
+- **Phase 2:** bounded, read-only Spring AI harness, local llama.cpp configuration/launcher, evidence validation, run traces, UI, timeouts, and failure tests are implemented. Live Qwen tool-call quality on the user's Windows model/build is still unverified.
+- **Phase 3:** versioned synthetic guide, lexical top-k retrieval, optional local BGE embedding process, owner-scoped read-only chat, source citations, abstention/direct-action guard, and bounded temporary PDF text preview are implemented. Lexical evaluation passes; live BGE/Qwen behavior remains unverified.
+- **Phase 4:** fixed synthetic RAG evaluation and deterministic/API/Mongo failure tests are present. Live-model quality and reviewer-correction measures still need user-device evaluation.
+- **Sandbox verification:** see the dated run results and limits in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md). Do not present sandbox verification as a real Windows/GPU/model round-trip.
+- **Deferred:** reconciliation and budget modules remain out of scope. Track project features separately from operational cases in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
 
 ## 1. Recommended stack
 
@@ -24,7 +26,7 @@
 | Validation/contracts | Typed Java DTOs/records, Jakarta Bean Validation, and Jackson | Validate API input, tool arguments/results, state transitions, and parsed model output at runtime. |
 | Agent harness | Project-owned bounded orchestrator and allow-listed Java services/tools; no agent framework for v1 | Keeps the loop visible and auditable. The harness—not the LLM—enforces tools, permissions, call limits, and stop conditions. |
 | LLM | Local `llama-server` with `qwen2.5-3b-instruct-q4_k_m.gguf`, accessed by Spring AI's OpenAI-compatible client | Keeps prompts and synthetic data local. Chat tool calls require the server's `--jinja` path; the live Windows build/model behavior remains unverified. Review the exact model license for the intended use. The browser never calls the model server directly. |
-| RAG | Planned: a separate `llama-server --embedding` process with `bge-small-en-v1.5-q8_0.gguf`; policy chunks and metadata in MongoDB | Not implemented. Do not load BGE for the current AP explanation harness; add retrieval only with the Phase 3 corpus and embedding tests. |
+| RAG | Checked-in synthetic corpus, deterministic lexical top-k by default, optional separate `llama-server --embedding` with `bge-small-en-v1.5-q8_0.gguf`; versioned chunks and optional vectors in MongoDB | BGE is a separate local process, not loaded by the chat model. Enable only with the PowerShell helper's `-EnablePolicyEmbeddings`; live BGE quality/threshold remains unverified on the user's device. |
 | PDF support | Apache PDFBox for text-based sample PDFs only, after the structured-data flow works | Avoids OCR and image-model complexity in the first complete workflow. |
 | Authentication | Spring Security, BCrypt password hashing, and signed JWT; token held in React memory; `submitter` and `reviewer` roles | Demonstrates identity and authorization without storing the token in local storage. Use a locally generated JWT secret. |
 | Tests | JUnit 5 + Spring Boot Test/MockMvc for the API; Vitest + React Testing Library for key UI behavior | Covers rules, roles, tools, failure paths, and the review workflow without a large test platform or Docker-dependent test setup. |
@@ -48,14 +50,18 @@ SPRING_DATA_MONGODB_URI=mongodb://127.0.0.1:27017/ap_agent_demo
 LLAMA_CPP_BASE_URL=http://127.0.0.1:<ephemeral-port>/v1
 LLAMA_CPP_CHAT_MODEL=qwen2.5-3b-instruct-q4_k_m
 LLAMA_CPP_API_KEY=<ephemeral per-run token; do not log or commit>
-SPRING_AI_MODEL_CHAT=none  # set to openai when the local provider is enabled
+SPRING_AI_MODEL_CHAT=none  # helper sets openai for the local chat model
 LLAMA_CPP_MODEL_PATH=%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf
+SPRING_AI_MODEL_EMBEDDING=none  # keep disabled unless the separate BGE server is ready
+LLAMA_CPP_EMBEDDING_BASE_URL=http://127.0.0.1:<ephemeral-port>/v1
+LLAMA_CPP_EMBEDDING_MODEL=bge-small-en-v1.5-q8_0
+AP_AGENT_RAG_EMBEDDING_ENABLED=false
 JWT_SECRET=<generate locally; never commit>
 ```
 
 Map these process/IDE environment values through Spring Boot and Spring AI. Only the backend connects to MongoDB and the loopback `llama-server` endpoint; the Windows helper generates a fresh token and port for each run. The Vite app calls the backend through `/api` and never calls the model server directly. Keep local secrets out of Git, and never read or copy credentials from the old project’s environment file.
 
-For a small policy corpus, precompute embeddings at ingestion, filter chunks by policy type/effective date first, then rank the remaining chunks locally. Store the model name, document version, section, and effective date with each chunk. If embedding generation is unavailable, the case goes to review; do not silently use an empty or stale policy result. Reassess the retrieval approach only if a measured corpus-size or latency need appears.
+For this six-passage synthetic corpus, deterministic lexical retrieval is the default and is covered by a versioned golden set. Optional BGE embeddings are generated by the separate local server, filtered by effective/valid-through dates, and persisted with embedding model name, document version, section, and effective date. If embeddings are explicitly enabled but missing, stale, mismatched, or unavailable, chat returns an unavailable/abstain state; it does not silently treat an empty index as evidence. Tune vector similarity only after running the same fixed evaluation set on the user's actual GGUF build.
 
 ## 3. Build phases and exit gates
 
@@ -87,55 +93,64 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 ### Phase 2 — The tool-using LLM agent and harness
 
-**Implemented so far (partial)**
+**Implemented and sandbox-tested**
 
-- Spring AI's OpenAI-compatible starter targeting local llama.cpp and a project-owned, explicitly bounded request/tool loop; AI is disabled by default and the backend does not start or download a model. A Windows helper starts a loopback-only `llama-server` with a fresh token.
-- Allow-listed read-only tools scoped to the active invoice’s vendor, PO, and invoice PO lines; deterministic checks remain authoritative.
-- Typed JSON explanation output with server validation of case status, next step, schema bounds, and evidence references.
-- Configurable model-call timeout, model/tool-call/round limits, bounded tool response sizes, and persisted success/disabled/failure traces. Model failure, invalid output, or exhausted bounds never change case status/checks.
-- Authenticated status and explanation endpoints; mocked tests cover unavailable model, rejected status/evidence/tool names, and call/round limits.
+- Spring AI's OpenAI-compatible starter targets local llama.cpp through a project-owned, explicitly bounded request/tool loop. AI is disabled by default; the backend does not start or download models. The Windows helper binds to loopback, selects an ephemeral port, and generates a per-run bearer token.
+- Allow-listed read-only tools are scoped to the active invoice’s vendor, PO, and invoice PO lines; deterministic checks remain authoritative.
+- Typed JSON explanation output is validated for case status, next step, schema bounds, and evidence references.
+- Configurable model-call timeout, model/tool-call/round limits, bounded tool response sizes, persisted success/disabled/failure traces, and authenticated UI/API status are implemented. Failures never change case status/checks.
+- Mock tests cover model unavailable, invalid status/evidence/tool names, and call/round limits. A local HTTP stub exercises the OpenAI route, bearer auth, tools payload, and absence of forced `tool_choice`.
 
-**Still open**
+**Still open — device-specific verification**
 
-- Run the installed Qwen2.5 3B GGUF through several read-tool calls on synthetic cases using `llama-server --jinja`; assess tool calling and JSON behavior on the actual Windows build.
-- Add an optional UI for the run and tool trace if the demo needs it.
-- Do not use real supplier/payment data or represent model text as policy; policy RAG is a later phase.
+- Run the installed Qwen2.5 3B GGUF through several read-tool calls on synthetic cases using Windows `llama-server --jinja`; assess actual tool-call/JSON behavior, startup, memory use, and whether GPU offload works on the selected build. Debian sandbox cannot verify Orion's DLLs, Windows executable, or GPU/Vulkan drivers.
+- Do not use real supplier/payment data or represent model text as policy.
 
-**Exit gate:** Demonstrate real local llama.cpp tool calls on synthetic cases and safely route malformed output or unavailable-model/timeouts to people. Current workspace code is not yet through this live-model gate.
+**Exit gate:** The code and mocked/sandbox gates pass, but the live Windows model round-trip remains open until demonstrated on the user's device.
 
 ### Phase 3 — Policy RAG and case-scoped chat
 
-**Build**
+**Implemented and sandbox-tested**
 
-- Ingest a small set of synthetic AP policy/SOP documents; extract text from supported sample PDFs only.
-- Chunk by section, attach policy/version/effective-date metadata, and only then add the BGE GGUF as a separate `llama-server --embedding` process through `/v1/embeddings`; validate dimensions and retrieval before using it.
-- Add a case-scoped, read-only chat: “Why is this invoice held?”, “Which PO line differs?”, or “Which policy section applies?”
-- Show citations/source references. If evidence is missing or conflicting, the answer must abstain and the case remains reviewable.
+- Added six fictional AP/SOP passages with `synthetic-ap-sop-v1`, exact sections, effective date, and optional valid-through date. Future/expired passages are excluded. In the `local` profile, versioned chunks are stored in MongoDB with optional embeddings and embedding-model metadata.
+- Default retrieval is small deterministic lexical top-k. The PowerShell launcher can optionally start a separate BGE `llama-server --embedding` sidecar; retrieval validates dimensions and fails closed on a missing, mismatched, or unavailable embedding index. Live BGE inference has not yet been tested.
+- Authenticated `POST /api/cases/{id}/chat` performs case-owner/reviewer access checks before retrieval or model use, scopes evidence to the selected case, rejects unknown citations/tool calls, blocks direct workflow-action requests, and abstains on unrelated or unsupported questions. No chat history is persisted and the chat engine has no tools.
+- The UI displays exact policy citation, version/effective/valid-through date, case evidence references, uncertainty, and disabled/error states. AI remains off until explicitly enabled.
+- A separate owner-scoped PDF preview supports only small text-based sample files; it does not persist, index, or send extracted text to chat. OCR/scanned PDFs are rejected.
+- Fixed lexical retrieval evaluation at top-k 3: recall 5/5 on supported examples; unrelated-query evidence leak 0/1. Mocked chat tests cover citation validation, abstention, direct action block, and model failure.
 
-**Exit gate:** Chat answers from the selected case and permitted policy sources, respects user access, cites the evidence, and refuses unsupported questions. It cannot approve, post, pay, or email.
+**Still open — device-specific verification**
+
+- Start Qwen and optional BGE GGUFs on the user's Windows machine; validate `/v1/embeddings`, dimensions, real semantic retrieval, threshold, and cited Qwen responses against the fixed synthetic evaluation set. The lexical fallback does not substitute for a successful BGE/Qwen check when embeddings are explicitly enabled.
+
+**Exit gate:** Access/citation/abstention and lexical gates pass in the sandbox. The live embedding/chat quality gate remains open pending the user's device test.
 
 ### Phase 4 — Evaluation, fault tolerance, and interview polish
 
-**Build**
+**Implemented and sandbox-tested**
 
-- Run the fixed synthetic evaluation set after rule, prompt, model, or retrieval changes.
-- Test model unavailable, tool timeout, database error, malformed model JSON, stale/missing policy, unauthorized reviewer action, and duplicate retry.
-- Track field accuracy, duplicate detection, match precision, escalation quality, unsupported claims, tool errors, and reviewer corrections.
-- Polish the case timeline, feature/capability register, plain-language README, architecture diagram, and a short interview demo script.
+- Fixed `synthetic-ap-triage-eval-v1` reports status accuracy 13/13 with 11 escalations on synthetic checks. `synthetic-chat-eval-v1` guards RAG top-k retrieval: recall@3 5/5 on supported queries and unsupported-evidence leak 0/1. Unit/API tests cover idempotency conflict, reviewer concurrency, structured request IDs, policy version mismatch, malformed/unsupported PDF, chat citation failure, model failure, and safe no-op behavior.
+- An opt-in live-Mongo test uses only `ap_agent_demo_mongo_test` and checks persisted policy chunks, versioned case/history, idempotent replay and concurrent same-key submissions across service instances, duplicate visibility, and concurrent reviewer conflicts.
+- Feature backlog remains separate from invoice cases; capability register states implemented behavior and limits.
 
-**Exit gate:** A fresh local setup can run the demo; normal and failure paths are explainable; no action moves money or disappears on failure.
+**Still open**
+
+- Run the fixed set against actual Qwen/BGE Windows inference and record semantic recall, unsupported claims, response latency, and human reviewer corrections. Current metrics are lexical/mock/synthetic only; no claim is made about live-model accuracy.
+- Finish a fresh end-to-end Windows setup and interview demo after model/server/DLL/device verification. The Linux sandbox cannot close that gate.
+
+**Exit gate:** Core deterministic, persistence, error, lexical-RAG, and PDF-preview tests pass in the sandbox. Live-model evaluation and fresh Windows setup remain open until the device test.
 
 ### Later, only after AP is complete
 
 Add reconciliation and budget-versus-actual workflows as separate domain modules. Reuse authentication, case tracking, audit, tool schemas, model adapter, and UI patterns; define new domain rules and test cases for each. Do not start these modules during the first AP demo.
 
-## 4. Minimum interview demo
+## 4. Minimum interview demo (after Windows model verification)
 
-1. Sign in as a requester and submit a synthetic invoice.
-2. Show the bounded harness using approved tools to retrieve vendor, PO, receipt, and applicable policy evidence.
-3. Show deterministic amount/match checks and the agent’s evidence-backed explanation.
-4. Ask the case-scoped chat why it was held, then show the cited evidence.
-5. Sign in as a reviewer, make a permission-checked decision, and inspect the request/audit timeline.
-6. Stop or make the local `llama-server` unavailable and show that the request is retained and routed to manual review.
+1. Sign in as a requester and submit a synthetic invoice; show deterministic checks and version/tolerance provenance.
+2. Start the bounded Qwen llama.cpp harness, then show approved read-only vendor/PO/receipt tools and a validated explanation. Do not claim this step until it works on the actual Windows build.
+3. Ask the case-scoped chat why the case was held and show exact case/policy citations; try an unrelated question and a direct approval request to demonstrate abstention/action blocking.
+4. Optionally preview a small synthetic text PDF and show that it is temporary, untrusted, not part of checks/chat, and does not change the case.
+5. Sign in as a reviewer, make a permission-checked decision, and inspect the append-only case timeline.
+6. Stop or make the local `llama-server` unavailable and show a visible safe failure with no change to deterministic checks or case status.
 
-This sequence demonstrates an agent, tools, harness controls, human approval, local-model use, RAG, and failure handling without pretending to be a production payment system.
+The sandbox verifies deterministic workflow, persistence, failure behavior, lexical retrieval, and preview limits. Do not describe Windows local-model, BGE semantic retrieval, GPU/Vulkan, or production finance capabilities as verified until they are demonstrated on the user's device.

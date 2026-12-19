@@ -4,10 +4,19 @@ spring:
       - org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration
       - org.springframework.boot.data.mongodb.autoconfigure.DataMongoAutoConfiguration
       - org.springframework.boot.data.mongodb.autoconfigure.DataMongoRepositoriesAutoConfiguration
+  ai:
+    model:
+      embedding: none
+      image: none
+    vectorstore:
+      mongodb:
+        initialize-schema: false
 
 ap-agent:
   ai:
     enabled: false
+  rag:
+    embedding-enabled: false
   demo-users:
     requester-password: test-requester-only
     reviewer-password: test-reviewer-only

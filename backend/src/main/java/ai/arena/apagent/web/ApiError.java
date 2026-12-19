@@ -8,6 +8,7 @@ public record ApiError(
         int status,
         String code,
         String message,
+        String requestId,
         List<String> details
 ) {
     public ApiError {

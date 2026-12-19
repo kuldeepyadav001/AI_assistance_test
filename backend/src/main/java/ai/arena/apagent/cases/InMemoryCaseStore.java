@@ -14,7 +14,15 @@ public class InMemoryCaseStore implements CaseStore {
     private final ConcurrentHashMap<String, InvoiceCase> cases = new ConcurrentHashMap<>();
 
     @Override
-    public InvoiceCase save(InvoiceCase invoiceCase) {
+    public synchronized InvoiceCase save(InvoiceCase invoiceCase) {
+        if (invoiceCase.idempotencyDigest() != null) {
+            boolean digestUsedByAnotherCase = cases.values().stream()
+                    .anyMatch(existing -> !existing.id().equals(invoiceCase.id())
+                            && invoiceCase.idempotencyDigest().equals(existing.idempotencyDigest()));
+            if (digestUsedByAnotherCase) {
+                throw new org.springframework.dao.DuplicateKeyException("Idempotency key has already been stored.");
+            }
+        }
         cases.put(invoiceCase.id(), invoiceCase);
         return invoiceCase;
     }
@@ -22,6 +30,16 @@ public class InMemoryCaseStore implements CaseStore {
     @Override
     public Optional<InvoiceCase> findById(String id) {
         return Optional.ofNullable(cases.get(id));
+    }
+
+    @Override
+    public Optional<InvoiceCase> findByIdempotencyDigest(String digest) {
+        if (digest == null || digest.isBlank()) {
+            return Optional.empty();
+        }
+        return cases.values().stream()
+                .filter(invoiceCase -> digest.equals(invoiceCase.idempotencyDigest()))
+                .findFirst();
     }
 
     @Override

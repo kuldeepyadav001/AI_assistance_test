@@ -29,11 +29,15 @@ public class InvoiceTriageEngine {
 
     private final FinanceCatalog financeCatalog;
     private final BigDecimal demoPriceTolerance;
+    private final String ruleVersion;
+    private final String priceToleranceSource;
 
     @Autowired
     public InvoiceTriageEngine(
             FinanceCatalog financeCatalog,
-            @Value("${ap-agent.triage.demo-price-tolerance:0.0100}") BigDecimal demoPriceTolerance
+            @Value("${ap-agent.triage.demo-price-tolerance:0.0100}") BigDecimal demoPriceTolerance,
+            @Value("${ap-agent.triage.rule-version:synthetic-ap-rules-v1}") String ruleVersion,
+            @Value("${ap-agent.triage.price-tolerance-source:ap-agent.triage.demo-price-tolerance (synthetic demo configuration; not company policy)}") String priceToleranceSource
     ) {
         if (demoPriceTolerance == null || demoPriceTolerance.signum() < 0
                 || demoPriceTolerance.compareTo(BigDecimal.ONE) > 0) {
@@ -41,10 +45,35 @@ public class InvoiceTriageEngine {
         }
         this.financeCatalog = financeCatalog;
         this.demoPriceTolerance = demoPriceTolerance;
+        this.ruleVersion = ruleVersion == null || ruleVersion.isBlank() ? "synthetic-ap-rules-v1" : ruleVersion.trim();
+        this.priceToleranceSource = priceToleranceSource == null || priceToleranceSource.isBlank()
+                ? "ap-agent.triage.demo-price-tolerance (synthetic demo configuration; not company policy)"
+                : priceToleranceSource.trim();
+    }
+
+    public InvoiceTriageEngine(FinanceCatalog financeCatalog, BigDecimal demoPriceTolerance) {
+        this(financeCatalog, demoPriceTolerance, "synthetic-ap-rules-v1",
+                "ap-agent.triage.demo-price-tolerance (synthetic demo configuration; not company policy)");
     }
 
     public InvoiceTriageEngine(FinanceCatalog financeCatalog) {
         this(financeCatalog, DEFAULT_DEMO_PRICE_TOLERANCE);
+    }
+
+    public String ruleVersion() {
+        return ruleVersion;
+    }
+
+    public String catalogVersion() {
+        return financeCatalog.version();
+    }
+
+    public BigDecimal demoPriceTolerance() {
+        return demoPriceTolerance;
+    }
+
+    public String priceToleranceSource() {
+        return priceToleranceSource;
     }
 
     public TriageResult evaluate(InvoiceSubmissionRequest invoice, boolean duplicate) {
