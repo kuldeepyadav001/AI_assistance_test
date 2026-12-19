@@ -249,6 +249,7 @@ public class InvoiceTriageEngine {
         Map<String, BigDecimal> invoicedQuantityByLine = new LinkedHashMap<>();
         Map<String, String> canonicalLineIds = new LinkedHashMap<>();
         var refs = new ArrayList<String>();
+        refs.add("INVOICE");
         refs.add("PO:" + purchaseOrder.number());
 
         for (InvoiceLineRequest invoiceLine : invoice.lines()) {
@@ -269,6 +270,11 @@ public class InvoiceTriageEngine {
             String evidenceRef = "PO_LINE:" + canonicalId;
             if (!refs.contains(evidenceRef)) {
                 refs.add(evidenceRef);
+            }
+            String receiptRef = "RECEIPT:" + purchaseOrder.number().trim().toUpperCase(Locale.ROOT)
+                    + ":" + canonicalId.trim().toUpperCase(Locale.ROOT);
+            if (!refs.contains(receiptRef)) {
+                refs.add(receiptRef);
             }
 
             BigDecimal expected = money(invoiceLine.quantity().multiply(poLine.get().unitPrice()));

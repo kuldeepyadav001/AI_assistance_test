@@ -6,6 +6,8 @@ spring:
       - org.springframework.boot.data.mongodb.autoconfigure.DataMongoRepositoriesAutoConfiguration
 
 ap-agent:
+  ai:
+    enabled: false
   demo-users:
     requester-password: test-requester-only
     reviewer-password: test-reviewer-only

@@ -79,6 +79,46 @@ class ApiWorkflowTest {
     }
 
     @Test
+    void optionalExplanationEndpointRecordsDisabledRunWithoutChangingCaseStatus() throws Exception {
+        String requesterToken = login("requester", "test-requester-only");
+        mvc.perform(get("/api/agent/status").header("Authorization", "Bearer " + requesterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.maxToolCalls").value(4));
+
+        String invoiceJson = """
+                {
+                  "invoiceNumber":"API-AI-200",
+                  "vendorId":"V-100",
+                  "purchaseOrderNumber":"PO-1001",
+                  "invoiceDate":"2026-12-01",
+                  "currencyCode":"INR",
+                  "lines":[{"poLineId":"LINE-1","description":"Paper","quantity":10,"unitPrice":100.00,"lineAmount":1000.00}],
+                  "subtotal":1000.00,
+                  "taxAmount":180.00,
+                  "totalAmount":1180.00
+                }
+                """;
+        MvcResult created = mvc.perform(post("/api/cases")
+                        .header("Authorization", "Bearer " + requesterToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(invoiceJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("READY_FOR_REVIEW"))
+                .andReturn();
+        String caseId = capture(ID_PATTERN, created.getResponse().getContentAsString());
+
+        mvc.perform(post("/api/cases/{id}/explanation", caseId)
+                        .header("Authorization", "Bearer " + requesterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("READY_FOR_REVIEW"))
+                .andExpect(jsonPath("$.agentRuns.length()").value(1))
+                .andExpect(jsonPath("$.agentRuns[0].status").value("DISABLED"))
+                .andExpect(jsonPath("$.agentRuns[0].nextStep").value("HUMAN_REVIEW"))
+                .andExpect(jsonPath("$.events.length()").value(2));
+    }
+
+    @Test
     void missingInvoiceNumberIsAcceptedAsAnInformationException() throws Exception {
         String requesterToken = login("requester", "test-requester-only");
         String invoiceJson = """

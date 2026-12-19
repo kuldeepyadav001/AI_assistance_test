@@ -1,5 +1,8 @@
 package ai.arena.apagent.cases;
 
+import ai.arena.apagent.agent.AgentRun;
+import ai.arena.apagent.agent.AgentRunStatus;
+import ai.arena.apagent.agent.ExplanationPolicy;
 import ai.arena.apagent.triage.InvoiceTriageEngine;
 import ai.arena.apagent.triage.TriageResult;
 import org.springframework.stereotype.Service;
@@ -30,7 +33,7 @@ public class InvoiceTriageService {
         var initialEvent = new CaseEvent(now, ownerUsername, "SUBMITTED_AND_CHECKED", null);
         var invoiceCase = new InvoiceCase(
                 UUID.randomUUID().toString(), ownerUsername, duplicateKey, invoice,
-                result.status(), result.checks(), now, now, List.of(initialEvent)
+                result.status(), result.checks(), now, now, List.of(initialEvent), List.of()
         );
         return caseStore.save(invoiceCase);
     }
@@ -49,7 +52,25 @@ public class InvoiceTriageService {
         return invoiceCase;
     }
 
-    public InvoiceCase review(String id, String reviewerUsername, ReviewRequest request) {
+    /** Single-instance serialization prevents a slow explanation append from overwriting a concurrent review. */
+    public synchronized InvoiceCase recordAgentRun(
+            String id,
+            String username,
+            boolean reviewer,
+            CaseStatus expectedStatus,
+            AgentRun run
+    ) {
+        InvoiceCase current = getFor(id, username, reviewer);
+        if (current.status() != expectedStatus) {
+            run = new AgentRun(run.at(), run.actor(), AgentRunStatus.STALE_CASE, run.provider(), run.model(),
+                    null, List.of(), List.of(), ExplanationPolicy.nextStepFor(current.status()),
+                    run.modelCalls(), run.toolCalls(), run.toolTrace(), "CASE_CHANGED_DURING_EXPLANATION",
+                    "The case status changed while the explanation was running; no current recommendation was recorded.");
+        }
+        return caseStore.save(current.withAgentRun(run));
+    }
+
+    public synchronized InvoiceCase review(String id, String reviewerUsername, ReviewRequest request) {
         if (request == null || request.action() == null) {
             throw new WorkflowValidationException("Choose an explicit reviewer action.");
         }

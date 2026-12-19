@@ -1,5 +1,10 @@
 package ai.arena.apagent.cases;
 
+import ai.arena.apagent.agent.AgentNextStep;
+import ai.arena.apagent.agent.AgentRun;
+import ai.arena.apagent.agent.AgentRunStatus;
+import ai.arena.apagent.agent.ToolCallTrace;
+import ai.arena.apagent.agent.ToolTraceStatus;
 import ai.arena.apagent.finance.SyntheticFinanceCatalog;
 import ai.arena.apagent.triage.InvoiceTriageEngine;
 import ai.arena.apagent.triage.InvoiceTriageEngineTest;
@@ -8,8 +13,10 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class InvoiceTriageServiceTest {
@@ -71,6 +78,30 @@ class InvoiceTriageServiceTest {
         assertEquals(CaseStatus.APPROVED_FOR_NEXT_STEP, reviewed.status());
         assertEquals("APPROVE_FOR_NEXT_STEP", reviewed.events().getLast().action());
         assertEquals(2, reviewed.events().size());
+    }
+
+    @Test
+    void explanationFinishingAfterAReviewStateChangeIsMarkedStale() {
+        InvoiceCase submitted = service.submit("requester", InvoiceTriageEngineTest.validInvoice());
+        Instant reviewedAt = Instant.parse("2026-12-01T10:00:30Z");
+        store.save(submitted.withReview(CaseStatus.RETURNED, reviewedAt, "reviewer", "RETURN", "Please verify the invoice."));
+        AgentRun generated = new AgentRun(reviewedAt, "requester", AgentRunStatus.GENERATED,
+                "Ollama via Spring AI", "local-model", "The invoice is ready for review.",
+                List.of("INVOICE"), List.of(), AgentNextStep.HUMAN_REVIEW, 2, 1,
+                List.of(new ToolCallTrace("lookup_vendor_record", ToolTraceStatus.SUCCEEDED, 4, "Vendor record read.")),
+                null, null);
+
+        InvoiceCase result = service.recordAgentRun(submitted.id(), "requester", false,
+                CaseStatus.READY_FOR_REVIEW, generated);
+
+        assertEquals(CaseStatus.RETURNED, result.status());
+        assertEquals(submitted.checks(), result.checks());
+        AgentRun recorded = result.agentRuns().getLast();
+        assertEquals(AgentRunStatus.STALE_CASE, recorded.status());
+        assertEquals(AgentNextStep.NO_AUTOMATED_ACTION, recorded.nextStep());
+        assertEquals("CASE_CHANGED_DURING_EXPLANATION", recorded.failureCode());
+        assertNull(recorded.summary());
+        assertEquals("AI_EXPLANATION_STALE", result.events().getLast().action());
     }
 
     @Test

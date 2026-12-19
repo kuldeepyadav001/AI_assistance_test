@@ -1,8 +1,8 @@
 # AP Invoice Exception Triage Agent — Design Draft
 
-**Status:** Concept and architecture agreed; see [TECH_STACK_AND_PHASES.md](TECH_STACK_AND_PHASES.md) for the recommended stack and build phases.
+**Status:** Concept and architecture agreed; a partial Phase 2 explanation harness is now implemented. See [TECH_STACK_AND_PHASES.md](TECH_STACK_AND_PHASES.md) for phase status.
 **Working name:** AP Exception Triage Agent.
-**Implementation truth:** The sections below describe the intended MVP design. Current implemented behavior and gaps are tracked separately in [CAPABILITY_REGISTER.md](CAPABILITY_REGISTER.md); Phase 1 does not yet include AI, RAG, chat, or document ingestion.
+**Implementation truth:** The sections below describe the target MVP design. Current implemented behavior and gaps are tracked separately in [CAPABILITY_REGISTER.md](CAPABILITY_REGISTER.md). The code now has opt-in, local Spring AI/Ollama explanations, but no live model verification, RAG, chat, or document ingestion.
 
 ## 1. Agreed problem and product boundary
 

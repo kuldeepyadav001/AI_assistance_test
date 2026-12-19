@@ -1,7 +1,7 @@
 # AP Agent — Recommended Tech Stack and Build Phases
 
 **Backend decision:** Spring Boot + Spring AI, based on your existing Spring experience.
-**Sandbox toolchain check:** Corretto 21 and Node/npm are available in the sandbox; the project uses Spring Boot 4.2.0, Maven Wrapper, and React + Vite. MongoDB and Ollama are not needed for the default Phase 1 run and have not been connected in the sandbox. Spring AI/model compatibility and local models remain a later-phase check.
+**Sandbox toolchain check:** Corretto 21 and Node/npm are available; the project uses Spring Boot 4.2.0, Maven Wrapper, Spring AI 2.1.0, and React + Vite. The optional Ollama integration compiles and its enabled context starts without a model request; no live MongoDB service or Ollama/model round-trip has been tested.
 **Working directory:** repository root.
 **Project boundary:** synthetic AP workflow only; no production ERP, bank, or supplier data.
 
@@ -9,8 +9,9 @@
 
 - **Phase 0:** the draft synthetic contract is in [`PHASE0_WORKFLOW_SPEC.md`](PHASE0_WORKFLOW_SPEC.md). The 1.00% price threshold and all fixtures are assumptions for this demo only—not approved company rules.
 - **Phase 1:** deterministic backend API and React/Vite demo UI are implemented. The default profile uses synthetic records and in-memory case storage; a Mongo-backed `local` profile is present but not yet integration-tested against a running MongoDB server.
-- **Sandbox verification:** 28 backend tests pass with `./mvnw clean test`; the frontend production bundle passes `npm run build`.
-- **Not started:** Spring AI/Ollama harness, policy RAG, case-scoped chat, document parsing, and future reconciliation/variance modules. Track actual behavior in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md); track proposed work separately in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
+- **Phase 2 (partial):** Spring AI/Ollama is integrated behind a disabled-by-default explanation harness with case-scoped read tools, structured-output/evidence validation, request/tool bounds, and fail-closed tests. Actual local Ollama calls/model behavior have not been verified; there is no explanation UI.
+- **Sandbox verification:** backend unit/API tests pass with `./mvnw clean test`; the frontend production bundle passes `npm run build`.
+- **Not started:** policy RAG, case-scoped chat, document parsing, and future reconciliation/variance modules. Track actual behavior in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md); track proposed work separately in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
 
 ## 1. Recommended stack
 
@@ -84,15 +85,21 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 ### Phase 2 — The tool-using LLM agent and harness
 
-**Build**
+**Implemented so far (partial)**
 
-- Spring AI’s Ollama integration plus a project-owned, explicitly bounded request/tool loop.
-- Allow-listed read tools; backend-controlled deterministic checks; strict typed result schema such as `status`, `summary`, `evidenceRefs`, `uncertainties`, and `nextStep`.
-- Validate every model result and evidence reference with Java validation. The model may explain a result or request an allowed read; it cannot authorize itself or perform a financial write.
-- Maximum loop/tool-call count, timeouts, limited safe retries, request IDs, and fallback to a manual review state.
-- Tool-call trace in the UI: tool name, purpose, result, and elapsed time, without exposing secrets or hidden chain-of-thought.
+- Spring AI’s Ollama starter and a project-owned, explicitly bounded request/tool loop; AI is disabled by default and model pulling is disabled at startup.
+- Allow-listed read-only tools scoped to the active invoice’s vendor, PO, and invoice PO lines; deterministic checks remain authoritative.
+- Typed JSON explanation output with server validation of case status, next step, schema bounds, and evidence references.
+- Configurable model-call timeout, model/tool-call/round limits, bounded tool response sizes, and persisted success/disabled/failure traces. Model failure, invalid output, or exhausted bounds never change case status/checks.
+- Authenticated status and explanation endpoints; mocked tests cover unavailable model, rejected status/evidence/tool names, and call/round limits.
 
-**Exit gate:** The agent demonstrates several real tool calls on a synthetic case, explains a match or exception using returned evidence, and safely routes invalid output or an unavailable model to a person.
+**Still open**
+
+- Run a real locally installed Ollama model through several read-tool calls on synthetic cases and assess whether its tool-calling and JSON behavior are reliable.
+- Add an optional UI for the run and tool trace if the demo needs it.
+- Do not use real supplier/payment data or represent model text as policy; policy RAG is a later phase.
+
+**Exit gate:** Demonstrate real local Ollama tool calls on synthetic cases and safely route malformed output or unavailable-model/timeouts to people. Current workspace code is not yet through this live-model gate.
 
 ### Phase 3 — Policy RAG and case-scoped chat
 
