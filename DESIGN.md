@@ -1,6 +1,6 @@
 # AP Invoice Exception Triage Agent — Design Draft
 
-**Status:** Concept and architecture draft; no technology stack selected yet.
+**Status:** Concept and architecture agreed; see [TECH_STACK_AND_PHASES.md](TECH_STACK_AND_PHASES.md) for the recommended stack and build phases.
 **Working name:** AP Exception Triage Agent.
 
 ## 1. Agreed problem and product boundary
