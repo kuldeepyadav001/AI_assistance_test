@@ -2,6 +2,7 @@
 
 **Status:** Concept and architecture agreed; see [TECH_STACK_AND_PHASES.md](TECH_STACK_AND_PHASES.md) for the recommended stack and build phases.
 **Working name:** AP Exception Triage Agent.
+**Implementation truth:** The sections below describe the intended MVP design. Current implemented behavior and gaps are tracked separately in [CAPABILITY_REGISTER.md](CAPABILITY_REGISTER.md); Phase 1 does not yet include AI, RAG, chat, or document ingestion.
 
 ## 1. Agreed problem and product boundary
 

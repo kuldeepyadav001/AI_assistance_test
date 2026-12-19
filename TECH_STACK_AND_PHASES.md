@@ -1,9 +1,16 @@
 # AP Agent — Recommended Tech Stack and Build Phases
 
 **Backend decision:** Spring Boot + Spring AI, based on your existing Spring experience.
-**Pending environment check:** Activate a supported JDK (Corretto 21 LTS is recommended), select a compatible Spring Boot/Spring AI pair, and verify the local Ollama service and chat/embedding models. The project can use Maven Wrapper; a system-wide Maven install is optional.
+**Sandbox toolchain check:** Corretto 21 and Node/npm are available in the sandbox; the project uses Spring Boot 4.2.0, Maven Wrapper, and React + Vite. MongoDB and Ollama are not needed for the default Phase 1 run and have not been connected in the sandbox. Spring AI/model compatibility and local models remain a later-phase check.
 **Working directory:** repository root.
 **Project boundary:** synthetic AP workflow only; no production ERP, bank, or supplier data.
+
+## Current implementation snapshot
+
+- **Phase 0:** the draft synthetic contract is in [`PHASE0_WORKFLOW_SPEC.md`](PHASE0_WORKFLOW_SPEC.md). The 1.00% price threshold and all fixtures are assumptions for this demo only—not approved company rules.
+- **Phase 1:** deterministic backend API and React/Vite demo UI are implemented. The default profile uses synthetic records and in-memory case storage; a Mongo-backed `local` profile is present but not yet integration-tested against a running MongoDB server.
+- **Sandbox verification:** 28 backend tests pass with `./mvnw clean test`; the frontend production bundle passes `npm run build`.
+- **Not started:** Spring AI/Ollama harness, policy RAG, case-scoped chat, document parsing, and future reconciliation/variance modules. Track actual behavior in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md); track proposed work separately in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
 
 ## 1. Recommended stack
 
@@ -15,7 +22,7 @@
 | Data | Local MongoDB Community + Spring Data MongoDB; database name `ap_agent_demo` | Keeps the existing local MongoDB workflow. The app uses synthetic records and must not connect to the old CRM database. |
 | Validation/contracts | Typed Java DTOs/records, Jakarta Bean Validation, and Jackson | Validate API input, tool arguments/results, state transitions, and parsed model output at runtime. |
 | Agent harness | Project-owned bounded orchestrator and allow-listed Java services/tools; no agent framework for v1 | Keeps the loop visible and auditable. The harness—not the LLM—enforces tools, permissions, call limits, and stop conditions. |
-| LLM | Existing local Ollama service through the Spring AI backend integration | Keeps prompts and synthetic data local and avoids requiring a cloud model. Verify model capabilities before selecting IDs. The browser never calls Ollama directly. |
+| LLM | Existing local Ollama service through the Spring AI backend integration | Keeps prompts and synthetic data local and avoids requiring a cloud model. Verify model capabilities and the specific model license before selection. The Ollama listing for `qwen2.5:3b-instruct` points to Qwen research-license terms with non-commercial restrictions unless separately licensed; do not use it commercially without license clearance. The browser never calls Ollama directly. |
 | RAG | Spring AI embedding integration with Ollama; policy chunks and metadata in MongoDB; filtered top-K cosine ranking in the backend for the small corpus | Avoids Atlas, Docker, and a separate vector database. Keep retrieval behind an interface so it can be replaced if the corpus grows. |
 | PDF support | Apache PDFBox for text-based sample PDFs only, after the structured-data flow works | Avoids OCR and image-model complexity in the first complete workflow. |
 | Authentication | Spring Security, BCrypt password hashing, and signed JWT; token held in React memory; `submitter` and `reviewer` roles | Demonstrates identity and authorization without storing the token in local storage. Use a locally generated JWT secret. |

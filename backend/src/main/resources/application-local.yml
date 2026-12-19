@@ -1,0 +1,11 @@
+spring:
+  data:
+    mongodb:
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://127.0.0.1:27017/ap_agent_demo}
+
+ap-agent:
+  demo-users:
+    requester-password: ${AP_AGENT_REQUESTER_PASSWORD}
+    reviewer-password: ${AP_AGENT_REVIEWER_PASSWORD}
+  security:
+    jwt-secret: ${AP_AGENT_JWT_SECRET}

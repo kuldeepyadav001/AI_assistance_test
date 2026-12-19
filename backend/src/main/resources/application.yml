@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: ap-agent-api
+  profiles:
+    default: sandbox
+
+server:
+  port: 8080
+
+ap-agent:
+  demo-users:
+    requester-password: ${AP_AGENT_REQUESTER_PASSWORD:requester-demo-only}
+    reviewer-password: ${AP_AGENT_REVIEWER_PASSWORD:reviewer-demo-only}
+  triage:
+    # Fictional demo value; this is not company or accounting policy.
+    demo-price-tolerance: 0.0100
+  security:
+    issuer: ap-agent-demo
+    # Sandbox-only local default. Set AP_AGENT_JWT_SECRET to a random base64-encoded
+    # 32-byte value when using the local Mongo profile or any non-demo environment.
+    jwt-secret: ${AP_AGENT_JWT_SECRET:YXAtYWdlbnQtc2FuZGJveC1qd3Qtc2VjcmV0LTMyLWJ5dGVz}

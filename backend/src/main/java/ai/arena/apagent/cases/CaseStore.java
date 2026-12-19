@@ -1,0 +1,14 @@
+package ai.arena.apagent.cases;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface CaseStore {
+    InvoiceCase save(InvoiceCase invoiceCase);
+
+    Optional<InvoiceCase> findById(String id);
+
+    List<InvoiceCase> findAll();
+
+    boolean existsByVendorInvoiceKey(String vendorInvoiceKey);
+}

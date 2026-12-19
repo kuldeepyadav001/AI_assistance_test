@@ -1,0 +1,14 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.mongodb.autoconfigure.MongoAutoConfiguration
+      - org.springframework.boot.data.mongodb.autoconfigure.DataMongoAutoConfiguration
+      - org.springframework.boot.data.mongodb.autoconfigure.DataMongoRepositoriesAutoConfiguration
+
+ap-agent:
+  demo-users:
+    requester-password: test-requester-only
+    reviewer-password: test-reviewer-only
+  security:
+    issuer: ap-agent-test
+    jwt-secret: dGVzdC1vbmx5LXNlY3JldC1rZXktMzItYnl0ZXMtc2FmZS0xMjM0NTY3OA==
