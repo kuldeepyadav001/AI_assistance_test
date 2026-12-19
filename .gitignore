@@ -1,0 +1,13 @@
+# Keep local environment files and credentials out of Git.
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies and generated output.
+**/node_modules/
+**/dist/
+**/coverage/
+
+# Logs and OS files.
+*.log
+.DS_Store
