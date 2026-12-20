@@ -1,87 +1,74 @@
-# Backend Structure (Quick Guide)
+# Backend tour — what lives where, in plain English
 
-The backend is a Spring Boot API. Start it from `backend/` with `mvnw.cmd` on Windows or `./mvnw` on macOS/Linux.
+## The short version
 
-## Top-level files
+The backend is the Java/Spring API that the React app talks to. It receives invoice actions, runs the deterministic AP checks, stores the case, and returns results. Qwen can explain a case or answer a read-only question, but it does **not** decide a case or replace the checks. A person still reviews it.
 
-- `pom.xml` — Java version and backend dependencies.
-- `mvnw`, `mvnw.cmd` — Maven wrappers; no global Maven install needed.
-- `application-local.properties.example` — safe local Mongo/password/JWT template. Copy to `application-local.properties`, fill it in, and keep the real file private; it is Git-ignored.
-- `src/main/java/ai/arena/apagent/ApAgentApiApplication.java` — application entry point.
-- `InfrastructureConfig.java` — shared clock configuration.
-- `HealthController.java` — public API health endpoint.
+The React screens are in `frontend/`; they are not served from this backend.
 
-## Java packages (`src/main/java/ai/arena/apagent/`)
+## The folders
 
-### `cases/` — case workflow and storage
+Everything under `backend/src/main/java/ai/arena/apagent/` is Java code:
 
-- `CaseController.java` — submit, list, read, and review API routes.
-- `InvoiceTriageService.java` — creates cases, handles idempotency/duplicates, enforces workflow transitions, and records reviews.
-- `InvoiceCase.java` — case record, including checks, events, version, and triage metadata.
-- `CaseStore.java` — storage interface; `InMemoryCaseStore.java` is for sandbox/tests, `MongoCaseStore.java` is for the `local` profile.
-- `InvoiceCaseMongoRepository.java` — Spring Data MongoDB operations/indexes for cases.
-- `InvoiceSubmissionRequest.java`, `InvoiceLineRequest.java` — incoming invoice data shapes.
-- `CaseStatus.java`, `CheckOutcome.java`, `ReviewAction.java` — workflow/check/review enums.
-- `RuleCheck.java`, `CaseEvent.java`, `TriageMetadata.java` — check results, audit events, and rule/catalog snapshot.
-- `ReviewRequest.java` — reviewer action input.
-- `CaseNotFoundException.java`, `InvalidIdempotencyKeyException.java`, `WorkflowConflictException.java`, `WorkflowValidationException.java` — safe workflow errors.
+| Folder | In everyday words |
+|---|---|
+| `cases/` | The case’s life: submit an invoice, view it, record review actions, and store its history. `CaseStore` is the storage choice: `InMemoryCaseStore` for the sandbox and `MongoCaseStore` for the local profile. |
+| `triage/` | The fixed AP checks: amounts, duplicates, vendor/PO/receipt matches, and the final rule-based status. These checks are authoritative; the model cannot change them. |
+| `finance/` | Fictional vendor, purchase-order, and receipt records used by the demo checks and read-only lookups. No production finance data. |
+| `agent/` | The optional case explanation. It asks the local model to explain already-computed checks, validates the reply and citations, and limits which read-only lookups the model can request. |
+| `chat/` | Read-only questions about one case and the fictional AP guide. It searches the guide and case checks, then requires citations. It cannot approve, pay, email, or edit a case. |
+| `documents/` | A small PDF text preview for a person to inspect. It is not OCR, is not saved as case evidence, and does not change the case. |
+| `security/` | Demo sign-in, requester/reviewer roles, and the JWT tokens used by the API. |
+| `web/` | Shared API plumbing: request IDs and safe, consistent error responses. |
 
-### `triage/` and `finance/` — deterministic rules and fake reference data
+At the package root, `ApAgentApiApplication.java` starts Spring Boot. `HealthController.java` provides the basic API health route, and `InfrastructureConfig.java` supplies shared setup such as the clock.
 
-- `triage/InvoiceTriageEngine.java` — deterministic arithmetic, vendor/PO/receipt, duplicate, currency, and tolerance checks.
-- `triage/TriageResult.java` — final status plus check list.
-- `finance/FinanceCatalog.java` — read-only catalog interface.
-- `finance/SyntheticFinanceCatalog.java` — fabricated demo vendors, purchase orders, and receipts.
-- `finance/Vendor.java`, `PurchaseOrder.java`, `PurchaseOrderLine.java` — reference-data shapes.
+A normal case request moves like this: `CaseController` receives it → `InvoiceTriageService` coordinates the work → `InvoiceTriageEngine` checks it against `SyntheticFinanceCatalog` → the selected `CaseStore` saves it. Qwen explanations and chat sit beside this flow; they do not decide or update the case.
 
-### `chat/` — case-scoped policy chat and RAG
+`backend/src/main/resources/policy/` contains the versioned **fictional** AP guide used by chat. `backend/src/test/java/` contains automated tests; `backend/src/test/resources/` contains fixed synthetic test inputs. `backend/target/` is generated by Maven—don’t edit it or commit it.
 
-- `CaseChatController.java` — authenticated chat endpoint; checks case access first.
-- `CaseChatEngine.java`, `DisabledCaseChatEngine.java`, `SpringAiCaseChatEngine.java` — chat interface, default-off response, and optional local-model implementation.
-- `CaseChatRequest.java`, `CaseChatResponse.java`, `CaseChatDraft.java`, `CaseChatStatus.java` — chat input/output/status.
-- `SyntheticPolicyCorpus.java`, `PolicyPassage.java`, `PolicyCitation.java` — loads synthetic guide passages and citation metadata.
-- `PolicyRetriever.java` — lexical retrieval by default; optional local embeddings.
-- `PolicyChunkDocument.java`, `PolicyChunkMongoRepository.java` — versioned Mongo chunks and optional embedding metadata.
+At the top of `backend/`, `pom.xml` lists the Java/Spring dependencies, and `mvnw` / `mvnw.cmd` run the project’s pinned Maven version without requiring a separate Maven install.
 
-### `agent/` — optional explanation/tool loop (separate from chat)
+## The four YAML files
 
-- `AgentController.java` — explanation/status API routes.
-- `CaseExplanationEngine.java`, `DisabledCaseExplanationEngine.java`, `SpringAiCaseExplanationEngine.java` — interface, default-off behavior, and optional bounded local-model explanation.
-- `CaseScopedFinanceTools.java` — allow-listed read-only finance lookups.
-- `ExplanationDraft.java`, `ExplanationPolicy.java` — model output shape and validation rules.
-- `AgentRun.java`, `AgentRunStatus.java`, `AgentNextStep.java`, `AgentStatusResponse.java` — saved trace, outcome/status, allowed next step, and runtime status.
-- `ToolCallTrace.java`, `ToolTraceStatus.java` — safe tool-call summary.
-- `AgentOutputValidationException.java` — invalid model output error.
+Spring Boot loads the shared `application.yml` settings every time, then adds the file for the selected profile. By default that profile is `sandbox`; normally you use one profile at a time. **The four files are not four copies.**
 
-### `documents/` — human-only PDF preview
+| File | What it does | When it is used |
+|---|---|---|
+| `src/main/resources/application.yml` | Shared defaults: the API port (`8080`), upload limits, synthetic rule settings, security settings, and model defaults. It sets the default profile to `sandbox` and leaves AI off unless the launcher enables it. The normal launcher supplies its temporary model URL and token; you do not need to configure them by hand. | Always loaded as the common base. |
+| `src/main/resources/application-sandbox.yml` | Keeps the quick demo in memory and turns off MongoDB auto-configuration. Mongo can be running and healthy, but this profile will not connect to it; cases disappear when the API stops. | Automatically used when `SPRING_PROFILES_ACTIVE` is unset. Use this for the simplest run with no database setup. |
+| `src/main/resources/application-local.yml` | Turns on the local Mongo connection, defaulting to `127.0.0.1:27017/ap_agent_demo`, and allows Mongo indexes to be created. It does not contain app passwords or the JWT secret. | Used only when you set `SPRING_PROFILES_ACTIVE=local`. Use this when you want cases to survive an API restart. |
+| `src/main/resources/application-test.yml` | Gives automated tests isolated settings, with Mongo and model embeddings disabled and test-only credentials. | Used by tests that activate the `test` profile. Don’t use it for a normal app run. |
 
-- `CaseDocumentController.java` — owner/reviewer-scoped upload route.
-- `SyntheticPdfTextExtractor.java` — bounded PDF text extraction; no OCR or case mutation.
-- `PdfTextExtractionResponse.java`, `PdfExtractionException.java` — preview result and safe extraction errors.
+### Local Mongo: what to configure
 
-### `security/` and `web/` — access control and API errors
+`backend/application-local.properties.example` is a **template**, not a live settings file. Copy it to `backend/application-local.properties`, replace its three placeholders with local requester/reviewer passwords and a Base64 JWT secret, and keep the real file on your machine. Git ignores it. These passwords and the JWT secret protect app sign-in; they are **not** MongoDB credentials. The database URI can stay at the default unless your Mongo service requires authentication.
 
-- `security/AuthController.java`, `LoginRequest.java`, `AuthResponse.java` — demo login endpoint and data.
-- `security/SecurityConfig.java` — endpoint access rules.
-- `security/TokenService.java` — JWT creation/validation.
-- `web/RequestIdFilter.java` — request ID correlation.
-- `web/ApiExceptionHandler.java`, `ApiError.java` — sanitized error responses.
+To use Mongo with the Qwen launcher, set the profile in the same PowerShell window before starting the API:
 
-## Resources and profiles (`src/main/resources/`)
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'local'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
+  -OrionRepo 'C:\path\to\your\Orion'
+```
 
-- `application.yml` — common settings; AI and embeddings default off.
-- `application-sandbox.yml` — in-memory demo profile.
-- `application-local.yml` — local Mongo profile; reads the environment variables or the external `backend/application-local.properties` file.
-- `application-test.yml` — isolated test profile.
-- `policy/synthetic-ap-sop-v1.json` — fabricated versioned policy guide for RAG.
+If you leave the profile unset, the app deliberately uses the in-memory sandbox instead. The launcher prints which profile it is using. The local database is `ap_agent_demo`; the opt-in Mongo integration test uses the separate `ap_agent_demo_mongo_test` database. Never point the app at the old CRM database, and never copy values from `server/.env`.
 
-**Model paths are not set in these properties.** The Windows `scripts/run-local-llama.ps1` launcher tries to start only the Qwen chat server, CPU-only on an available loopback port with a fresh per-run bearer token. It starts the backend with chat enabled only after a health check; if Qwen is missing or unhealthy, the backend starts with AI disabled and embeddings off. The launcher token is never printed or saved. It is llama.cpp-based; there is no Ollama-specific integration in this backend.
+## What the configuration variables mean
 
-## Tests (`src/test/`)
+These names let the same code run with different local settings; they are not all required for every run:
 
-`src/test/java/ai/arena/apagent/` mirrors the main packages. Unit/MockMvc tests cover workflow, security, chat/RAG, triage, and PDF behavior. Important gated tests:
+- `SPRING_PROFILES_ACTIVE` chooses the storage mode: usually unset for in-memory `sandbox`, or `local` for Mongo.
+- `SPRING_DATA_MONGODB_URI` tells Spring which Mongo server and database to use.
+- `AP_AGENT_REQUESTER_PASSWORD`, `AP_AGENT_REVIEWER_PASSWORD`, and `AP_AGENT_JWT_SECRET` are for app users and signed-in sessions, not the database.
+- `LLAMA_CPP_BASE_URL`, `LLAMA_CPP_API_KEY`, `LLAMA_CPP_CHAT_MODEL`, `SPRING_AI_MODEL_CHAT`, and `AP_AGENT_AI_*` configure the local chat model and its safety limits. The launcher supplies the per-run model URL and token after Qwen passes its health check; AI is otherwise off by default.
+- `AP_AGENT_RAG_*` and `LLAMA_CPP_EMBEDDING_*` are for optional BGE-based guide search. The normal demo keeps embeddings off and uses lexical search.
+- `AP_AGENT_TRIAGE_*` values describe the demo rule tolerance and rule-version history saved with cases. They are synthetic demo settings, not approved company policy.
 
-- `cases/MongoPersistenceIntegrationTest.java` — opt-in; uses only `ap_agent_demo_mongo_test`.
-- `chat/LiveBgeRagEvaluationTest.java` — opt-in; requires a running local BGE embedding server.
-- `triage/SyntheticTriageEvaluationTest.java` and `cases/SyntheticReviewerOutcomeEvaluationTest.java` — synthetic evaluation reports.
-- `src/test/resources/evaluation/synthetic-chat-eval-v1.json` — fixed synthetic RAG questions and expected citations.
+## Which run should I use?
+
+**Quick in-memory demo (no Mongo):** from `backend/`, run `./mvnw spring-boot:run` on macOS/Linux or `.\mvnw.cmd spring-boot:run` on Windows PowerShell. With no active profile set, Spring uses `sandbox`. Direct Spring starts keep AI off.
+
+**Persistent local demo with Qwen:** create the ignored local properties file, set `SPRING_PROFILES_ACTIVE=local` in PowerShell, then run `scripts/run-local-llama.ps1` from the repository root. The launcher tries to start Qwen on loopback; AI turns on only after its startup health check. If Qwen is missing or unhealthy, the backend still starts without AI. If it stops responding later, the AI request fails safely while the deterministic checks and human-review workflow remain available.
+
+**Automated tests:** run the Maven test command from `backend/`. Test profiles and synthetic fixtures are selected by the tests. The live Mongo integration test is opt-in and must use only `ap_agent_demo_mongo_test`, never the demo database.
