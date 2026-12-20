@@ -174,6 +174,14 @@ try {
     [Environment]::SetEnvironmentVariable('SPRING_AI_MODEL_EMBEDDING', 'none', 'Process')
     [Environment]::SetEnvironmentVariable('AP_AGENT_RAG_EMBEDDING_ENABLED', 'false', 'Process')
 
+    $activeProfile = [Environment]::GetEnvironmentVariable('SPRING_PROFILES_ACTIVE', 'Process')
+    if ([string]::IsNullOrWhiteSpace($activeProfile)) {
+        Write-Host 'Spring profile is unset; the default sandbox keeps cases in memory. Set SPRING_PROFILES_ACTIVE=local before launch to use MongoDB.'
+    }
+    else {
+        Write-Host "Starting the backend with Spring profile '$activeProfile'."
+    }
+
     Push-Location $backendDirectory
     try {
         & .\mvnw.cmd spring-boot:run

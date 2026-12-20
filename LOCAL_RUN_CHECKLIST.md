@@ -9,6 +9,15 @@ Requirements: Java 21, Node.js/npm for the UI, the Orion `llama-server` executab
 - Server: `<OrionRepo>\src-tauri\binaries\llama-server-x86_64-pc-windows-msvc.exe`
 - Model: `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`
 
+**For Mongo persistence:** create the ignored `backend\application-local.properties` as described in `README.md`. In the same PowerShell window that will launch the API, verify Mongo and select the local profile:
+
+```powershell
+mongosh "mongodb://127.0.0.1:27017/admin" --quiet --eval "db.runCommand({ ping: 1 })"
+$env:SPRING_PROFILES_ACTIVE = 'local'
+```
+
+Without the profile setting, the safe default is the in-memory `sandbox` profile.
+
 Stop any existing AP backend first (Ctrl+C in its terminal). From the AP repository root, run in PowerShell:
 
 ```powershell
@@ -32,12 +41,9 @@ npm run dev
 
 Open **http://localhost:5173** and sign in with the synthetic requester/reviewer credentials in `README.md`. The Qwen-backed explanation/chat calls go through the AP backend; the browser does not call the model directly.
 
-## 3. Optional: persistent local MongoDB
+## 3. Quick checks
 
-Not needed for the first run. The default `sandbox` profile keeps cases in memory. For persistence, start MongoDB and follow the `application-local.properties` instructions in `README.md`; set `SPRING_PROFILES_ACTIVE=local` in the same terminal that starts the launcher. The local file is Git-ignored. Keep the test database `ap_agent_demo_mongo_test` separate from `ap_agent_demo`.
-
-## 4. Quick checks
-
+- With `SPRING_PROFILES_ACTIVE=local`, create a synthetic case, restart the API, and confirm the case remains. Without it, `sandbox` data resets on restart.
 - When Qwen passes its startup check, an explanation request should return a run. If startup falls back to no-AI mode, verify the deterministic checks and human-review workflow remain available.
 - Stop the API with Ctrl+C in the launcher terminal. The launcher stops only the Qwen process it started; it leaves other model processes alone.
 - Backend tests: `Set-Location .\backend; .\mvnw.cmd -q clean test`

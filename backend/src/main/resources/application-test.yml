@@ -7,10 +7,6 @@ spring:
   ai:
     model:
       embedding: none
-      image: none
-    vectorstore:
-      mongodb:
-        initialize-schema: false
 
 ap-agent:
   ai:

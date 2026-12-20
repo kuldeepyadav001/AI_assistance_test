@@ -57,7 +57,16 @@ A requester can submit and view their own synthetic cases. A reviewer can see th
 
 ## Optional durable local Mongo profile
 
-The `local` profile uses the separate database `ap_agent_demo` (default URI `mongodb://127.0.0.1:27017/ap_agent_demo`). It requires locally supplied passwords and a Base64 JWT secret with at least 32 decoded bytes. Do not use or copy the old project's `server/.env`.
+The `local` profile uses the separate database `ap_agent_demo` (default URI `mongodb://127.0.0.1:27017/ap_agent_demo`). It requires locally supplied app passwords and a Base64 JWT secret with at least 32 decoded bytes. Do not use or copy the old project's `server/.env`.
+
+The four `application*.yml` files have distinct roles: shared defaults, the in-memory `sandbox`, persistent Mongo `local`, and isolated `test`. The key settings are:
+
+- `SPRING_PROFILES_ACTIVE` chooses the profile. The default is `sandbox`, which deliberately disables MongoDB.
+- `SPRING_DATA_MONGODB_URI` chooses the Mongo server and database; the local default is `ap_agent_demo`.
+- `AP_AGENT_REQUESTER_PASSWORD`, `AP_AGENT_REVIEWER_PASSWORD`, and `AP_AGENT_JWT_SECRET` secure app sign-in/tokens. They are not Mongo credentials and belong only in the ignored local properties file or process environment.
+- `LLAMA_CPP_BASE_URL`, `LLAMA_CPP_API_KEY`, `LLAMA_CPP_CHAT_MODEL`, `SPRING_AI_MODEL_CHAT`, and `AP_AGENT_AI_*` configure local Qwen and bounded calls; AI is off by default and the launcher supplies its run-specific endpoint/token.
+- `AP_AGENT_RAG_*` and `LLAMA_CPP_EMBEDDING_*` support optional BGE retrieval; BGE is off in the normal run, which uses lexical search.
+- `AP_AGENT_TRIAGE_*` are fictional tolerance/version/provenance settings saved with each case, not real company policy.
 
 **Editable properties-file option (PowerShell):** copy `backend/application-local.properties.example` to `backend/application-local.properties`, replace the three `REPLACE_WITH_...` values, and save it. The real file is ignored by Git. It maps `SPRING_DATA_MONGODB_URI`, `AP_AGENT_REQUESTER_PASSWORD`, `AP_AGENT_REVIEWER_PASSWORD`, and `AP_AGENT_JWT_SECRET` to Spring properties. `SPRING_PROFILES_ACTIVE=local` must still be set in the shell:
 
@@ -101,7 +110,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps
   -OrionRepo 'C:\path\to\your\Orion'
 ```
 
-Replace the example Orion directory with its actual location. The default model path is `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`; pass `-ModelPath 'C:\actual\path\to\qwen.gguf'` if yours differs. The launcher selects an available loopback port and creates a fresh bearer token for that run; neither token nor port needs to be configured manually. AI is enabled only after Qwen passes its health check; policy search remains lexical. Keep the launcher terminal open while using the UI. See [`LOCAL_RUN_CHECKLIST.md`](LOCAL_RUN_CHECKLIST.md) for the run order.
+Replace the example Orion directory with its actual location. The default model path is `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`; pass `-ModelPath 'C:\actual\path\to\qwen.gguf'` if yours differs. The launcher selects an available loopback port and creates a fresh bearer token for that run; neither token nor port needs to be configured manually. AI is enabled only after Qwen passes its health check; policy search remains lexical. To persist cases in Mongo, set `$env:SPRING_PROFILES_ACTIVE = 'local'` in this same PowerShell session before running the launcher; otherwise the app stays in in-memory `sandbox` mode. Keep the launcher terminal open while using the UI. See [`LOCAL_RUN_CHECKLIST.md`](LOCAL_RUN_CHECKLIST.md) for the run order.
 
 BGE embedding inference is deferred, and PDF preview is optional; neither is required for this Qwen startup.
 
