@@ -67,7 +67,7 @@ try {
 
     $serverPath = (Resolve-Path -LiteralPath $LlamaServerExe).Path
     $resolvedModelPath = (Resolve-Path -LiteralPath $ModelPath).Path
-    $serverDirectory = Split-Path -LiteralPath $serverPath -Parent
+    $serverDirectory = [System.IO.Path]::GetDirectoryName($serverPath)
 
     $repositoryRoot = Split-Path -Parent $PSScriptRoot
     $backendDirectory = Join-Path $repositoryRoot 'backend'
