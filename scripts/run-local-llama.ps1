@@ -28,7 +28,8 @@ $managedEnvironment = @(
     'AP_AGENT_AI_TIMEOUT_SECONDS',
     'SPRING_AI_MODEL_CHAT',
     'SPRING_AI_MODEL_EMBEDDING',
-    'AP_AGENT_RAG_EMBEDDING_ENABLED'
+    'AP_AGENT_RAG_EMBEDDING_ENABLED',
+    'SPRING_PROFILES_ACTIVE'
 )
 $previousEnvironment = @{}
 foreach ($name in $managedEnvironment) {
@@ -174,12 +175,17 @@ try {
     [Environment]::SetEnvironmentVariable('SPRING_AI_MODEL_EMBEDDING', 'none', 'Process')
     [Environment]::SetEnvironmentVariable('AP_AGENT_RAG_EMBEDDING_ENABLED', 'false', 'Process')
 
+    # This is the local-AI launcher, so default to durable local storage unless
+    # the caller explicitly selected another profile. Plain spring-boot:run
+    # remains the safe in-memory sandbox with AI disabled.
     $activeProfile = [Environment]::GetEnvironmentVariable('SPRING_PROFILES_ACTIVE', 'Process')
     if ([string]::IsNullOrWhiteSpace($activeProfile)) {
-        Write-Host 'Spring profile is unset; the default sandbox keeps cases in memory. Set SPRING_PROFILES_ACTIVE=local before launch to use MongoDB.'
+        $activeProfile = 'local'
+        [Environment]::SetEnvironmentVariable('SPRING_PROFILES_ACTIVE', $activeProfile, 'Process')
+        Write-Host 'No Spring profile was selected; this launcher defaults to local MongoDB (ap_agent_demo).'
     }
     else {
-        Write-Host "Starting the backend with Spring profile '$activeProfile'."
+        Write-Host "Starting the backend with explicitly selected Spring profile '$activeProfile'."
     }
 
     Push-Location $backendDirectory
