@@ -103,11 +103,22 @@ function actionLabel(action) {
     APPROVE_FOR_NEXT_STEP: 'Approved for next manual step',
     RETURN: 'Returned to requester',
     REJECT: 'Rejected',
-    AI_EXPLANATION_GENERATED: 'AI explanation recorded',
-    AI_EXPLANATION_DISABLED: 'AI explanation unavailable by configuration',
-    AI_EXPLANATION_FAILED: 'AI explanation failed safely',
-    AI_EXPLANATION_STALE: 'AI explanation discarded after case change',
+    AI_EXPLANATION_GENERATED: 'AI wording added to rule-based explanation',
+    AI_EXPLANATION_DISABLED: 'Rule-based explanation recorded without AI wording',
+    AI_EXPLANATION_FAILED: 'AI wording failed safely; rule-based explanation retained',
+    AI_EXPLANATION_STALE: 'Explanation discarded after case change',
   }[action] || String(action || '').replaceAll('_', ' ').toLowerCase();
+}
+
+function explanationRunLabel(status) {
+  return {
+    GENERATED: 'Qwen wording added',
+    DISABLED: 'Rule-based only',
+    UNAVAILABLE: 'Rule-based fallback',
+    INVALID_OUTPUT: 'Rule-based fallback',
+    TOOL_LIMIT_REACHED: 'Rule-based fallback',
+    STALE_CASE: 'Stale run discarded',
+  }[status] || String(status || 'UNKNOWN').replaceAll('_', ' ');
 }
 
 function BrandMark() {
@@ -476,12 +487,12 @@ function AgentPanel({ item, status, statusError, busy, error, onExplain }) {
   const runs = [...(item.agentRuns || [])].reverse();
   const enabled = Boolean(status?.enabled);
   const statusLabel = status
-    ? (enabled ? 'QWEN ENABLED' : 'AI NOT ACTIVE')
+    ? (enabled ? 'OPTIONAL QWEN AVAILABLE' : 'RULE-BASED MODE')
     : statusError ? 'STATUS UNKNOWN' : 'CHECKING STATUS';
   return (
     <section className="panel agent-panel">
       <div className="panel-heading">
-        <div><h2>AI explanation</h2><p>Qwen can explain the checks, but it cannot change them or decide the review.</p></div>
+        <div><h2>Case explanation</h2><p>The backend generates a rule-based explanation from recorded checks. Qwen may add short wording; it cannot change status, next step, evidence, or reviewer decisions.</p></div>
         <span className={`agent-status-chip ${status ? (enabled ? 'agent-enabled' : 'agent-disabled') : 'agent-unknown'}`}>
           {statusLabel}
         </span>
@@ -490,27 +501,34 @@ function AgentPanel({ item, status, statusError, busy, error, onExplain }) {
         <div className="agent-config-copy">
           {status ? <>
             <strong>{status.model}</strong>
-            <span>{enabled ? 'Qwen passed its startup check. If it stops responding, the case checks and review workflow remain available.' : 'Qwen is not active for this run. The AP workflow still works; restart with the Qwen launcher to try again.'}</span>
-            <small>{status.provider} · Up to {status.maxModelCalls} model calls · {status.maxToolCalls} read calls · {status.maxToolRounds} rounds · {status.timeoutSeconds}s timeout</small>
+            <span>{enabled ? 'Qwen can optionally rephrase the recorded checks. If it or a read-only lookup fails, the deterministic explanation remains available.' : 'Qwen is not active. You can still generate and save the rule-based explanation from the recorded checks.'}</span>
+            <small>{status.provider} · {enabled
+              ? `Up to ${status.maxModelCalls} model calls · up to ${status.maxToolCalls} read calls / ${status.maxToolRounds} rounds for exceptions · clean matches skip lookups · ${status.timeoutSeconds}s timeout`
+              : 'Rule-based only for this run · no model or finance lookup calls'}</small>
           </> : <span>{statusError || 'Checking local AI configuration…'}</span>}
         </div>
-        <button type="button" className="secondary-button" onClick={() => onExplain(item.id)} disabled={!enabled || busy}>
-          {busy ? 'Requesting…' : enabled ? 'Request explanation' : status ? 'Unavailable this run' : 'Checking AI…'}
+        <button type="button" className="secondary-button" onClick={() => onExplain(item.id)} disabled={busy}>
+          {busy ? 'Generating…' : enabled ? 'Generate explanation' : status ? 'Generate rule-based explanation' : 'Generate explanation'}
         </button>
       </div>
-      {statusError && <div className="inline-error agent-inline-error" role="alert">Could not load AI status: {statusError}</div>}
+      {statusError && <div className="inline-error agent-inline-error" role="alert">Could not load AI status: {statusError}. Rule-based explanation requests may still work.</div>}
       {error && <div className="inline-error agent-inline-error" role="alert">{error}</div>}
       <div className="agent-runs" aria-live="polite">
         {runs.length ? runs.map((run, index) => (
           <article className="agent-run-card" key={`${run.at}-${index}`}>
             <div className="agent-run-heading">
-              <strong>{String(run.status || 'UNKNOWN').replaceAll('_', ' ')}</strong>
+              <strong>{explanationRunLabel(run.status)}</strong>
               <span>{displayDate(run.at, true)}</span>
             </div>
             <div className="agent-run-meta">{run.provider} · {run.model} · {run.modelCalls} model calls · {run.toolCalls} read calls</div>
-            {run.summary && <p className="agent-run-summary">{run.summary}</p>}
+            {run.deterministicSummary && <div className="agent-run-summary">
+              <strong>Rule-based explanation</strong><p>{run.deterministicSummary}</p>
+            </div>}
+            {run.summary && <div className="agent-run-ai-summary">
+              <strong>Optional Qwen wording</strong><p>{run.summary}</p>
+            </div>}
             {run.failureMessage && <p className="agent-run-failure">{run.failureMessage}</p>}
-            {!!run.evidenceRefs?.length && <div className="evidence-list" aria-label="AI evidence references">
+            {!!run.evidenceRefs?.length && <div className="evidence-list" aria-label="Backend evidence references">
               {run.evidenceRefs.map((ref) => <span key={ref} className="evidence-chip">{ref}</span>)}
             </div>}
             {!!run.uncertainties?.length && <ul className="agent-uncertainties">
@@ -524,7 +542,7 @@ function AgentPanel({ item, status, statusError, busy, error, onExplain }) {
               ))}
             </div>}
           </article>
-        )) : <p className="agent-empty">No explanation runs recorded. A disabled or failed request never changes invoice checks or case status.</p>}
+        )) : <p className="agent-empty">No explanation runs recorded. Request one to create a rule-based summary; it works without Qwen and remains available if optional wording or a lookup fails.</p>}
       </div>
     </section>
   );

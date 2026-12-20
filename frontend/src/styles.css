@@ -291,7 +291,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .agent-run-heading strong { color: #496052; font-size: 9px; font-weight: 800; letter-spacing: .045em; }
 .agent-run-heading > span { color: #9aa49d; font-size: 8px; white-space: nowrap; }
 .agent-run-meta { margin-top: 5px; color: #929d96; font-size: 8px; line-height: 1.5; }
-.agent-run-summary { margin: 8px 0 0; color: #5e6e64; font-size: 10px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.agent-run-summary, .agent-run-ai-summary { display: grid; gap: 5px; margin-top: 8px; padding: 9px 10px; border-radius: 7px; }
+.agent-run-summary { color: #53695a; background: #f2f7f2; border: 1px solid #e3ece4; }
+.agent-run-ai-summary { color: #667168; background: #f8f8f5; border: 1px dashed #e5e8de; }
+.agent-run-summary > strong, .agent-run-ai-summary > strong { color: #6c8272; font-size: 7px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.agent-run-summary p, .agent-run-ai-summary p { margin: 0; font-size: 10px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
 .agent-run-failure { margin: 8px 0 0; padding: 8px 10px; color: #8f5248; background: #fff5f2; border: 1px solid #f2e2dc; border-radius: 7px; font-size: 9px; line-height: 1.55; }
 .agent-uncertainties { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 17px; color: #8a7654; font-size: 8px; line-height: 1.5; }
 .agent-tool-trace { display: grid; gap: 4px; margin-top: 9px; padding-top: 8px; border-top: 1px solid #f0f2f0; }

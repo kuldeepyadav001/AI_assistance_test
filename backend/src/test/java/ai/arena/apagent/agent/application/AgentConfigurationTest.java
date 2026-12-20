@@ -113,7 +113,24 @@ class AgentConfigurationTest {
     }
 
     @Test
-    void explanationHarnessCompletesABoundedToolRoundTripThroughTheLocalOpenAiCompatibleStub() {
+    void cleanMatchIsSummarizedWithoutSendingFinanceToolsToTheLocalModel() {
+        RESPONSES.add(plainTextCompletion("The invoice fields and recorded comparisons match the deterministic checks."));
+
+        AgentRun run = explanationEngine.explain(cleanCase(), "requester");
+
+        assertEquals(AgentRunStatus.GENERATED, run.status(), run.failureMessage());
+        assertEquals(1, run.modelCalls());
+        assertEquals(0, run.toolCalls());
+        assertEquals("The invoice fields and recorded comparisons match the deterministic checks.", run.summary());
+        assertTrue(run.deterministicSummary().contains("Ready for review"));
+        assertTrue(run.toolTrace().isEmpty());
+        assertEquals(1, REQUEST_COUNT.get());
+        assertFalse(LAST_BODY.get().contains("\"tools\""), LAST_BODY.get());
+        assertFalse(LAST_BODY.get().contains("\"tool_choice\""));
+    }
+
+    @Test
+    void exceptionExplanationCanCompleteABoundedToolRoundTripAndRetainsBackendResults() {
         RESPONSES.add(toolCallCompletion());
         RESPONSES.add(textCompletion());
 
@@ -123,7 +140,9 @@ class AgentConfigurationTest {
         assertEquals("qwen2.5-3b-instruct-q4_k_m", run.model());
         assertEquals(2, run.modelCalls());
         assertEquals(1, run.toolCalls());
-        assertEquals(List.of("INVOICE"), run.evidenceRefs());
+        assertEquals("The recorded PO check has an exception that still needs attention.", run.summary());
+        assertTrue(run.deterministicSummary().contains("PO REFERENCE (on hold)"));
+        assertEquals(List.of("INVOICE", "PO:PO-1001"), run.evidenceRefs());
         assertEquals(1, run.toolTrace().size());
         assertEquals(ToolTraceStatus.SUCCEEDED, run.toolTrace().get(0).status());
         assertEquals(2, REQUEST_COUNT.get());
@@ -182,9 +201,10 @@ class AgentConfigurationTest {
     }
 
     private static String textCompletion() {
-        String answer = """
-                {"caseStatus":"READY_FOR_REVIEW","summary":"The invoice checks are complete and the case vendor record was verified.","evidenceRefs":["INVOICE"],"uncertainties":[],"nextStep":"HUMAN_REVIEW"}
-                """.strip();
+        return plainTextCompletion("The recorded PO check has an exception that still needs attention.");
+    }
+
+    private static String plainTextCompletion(String answer) {
         return """
                 {"id":"chatcmpl-local-final","object":"chat.completion","created":1,"model":"qwen2.5-3b-instruct-q4_k_m","choices":[{"index":0,"message":{"role":"assistant","content":%s},"finish_reason":"stop"}]}
                 """.formatted(jsonQuote(answer));
@@ -197,16 +217,29 @@ class AgentConfigurationTest {
 
     private static InvoiceCase sampleCase() {
         Instant now = Instant.parse("2026-12-08T00:00:00Z");
-        InvoiceSubmissionRequest invoice = new InvoiceSubmissionRequest(
+        InvoiceSubmissionRequest invoice = sampleInvoice();
+        RuleCheck check = new RuleCheck("PO_REFERENCE", CheckOutcome.ON_HOLD,
+                "PO vendor does not match the invoice vendor.", List.of("INVOICE", "PO:PO-1001"));
+        return new InvoiceCase("case-local-stub", "requester", "V-100::INV-LOCAL-1", invoice,
+                CaseStatus.ON_HOLD, List.of(check), now, now,
+                List.of(new CaseEvent(now, "requester", "SUBMITTED_AND_CHECKED", null)), List.of());
+    }
+
+    private static InvoiceCase cleanCase() {
+        Instant now = Instant.parse("2026-12-08T00:00:00Z");
+        RuleCheck check = new RuleCheck("REQUIRED_FIELDS", CheckOutcome.PASS,
+                "Required invoice header fields are present.", List.of("INVOICE"));
+        return new InvoiceCase("case-local-clean", "requester", "V-100::INV-LOCAL-1", sampleInvoice(),
+                CaseStatus.READY_FOR_REVIEW, List.of(check), now, now,
+                List.of(new CaseEvent(now, "requester", "SUBMITTED_AND_CHECKED", null)), List.of());
+    }
+
+    private static InvoiceSubmissionRequest sampleInvoice() {
+        return new InvoiceSubmissionRequest(
                 "INV-LOCAL-1", "V-100", "PO-1001", LocalDate.of(2026, 12, 8), "INR",
                 List.of(new InvoiceLineRequest("LINE-1", "Paper", new BigDecimal("1"),
                         new BigDecimal("100"), new BigDecimal("100"))),
                 new BigDecimal("100"), BigDecimal.ZERO, new BigDecimal("100"));
-        RuleCheck check = new RuleCheck("REQUIRED_FIELDS", CheckOutcome.PASS,
-                "Required invoice header fields are present.", List.of("INVOICE"));
-        return new InvoiceCase("case-local-stub", "requester", "V-100::INV-LOCAL-1", invoice,
-                CaseStatus.READY_FOR_REVIEW, List.of(check), now, now,
-                List.of(new CaseEvent(now, "requester", "SUBMITTED_AND_CHECKED", null)), List.of());
     }
 
     private static final class ProbeTool {

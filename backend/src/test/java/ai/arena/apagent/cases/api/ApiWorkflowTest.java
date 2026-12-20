@@ -186,7 +186,7 @@ class ApiWorkflowTest {
         mvc.perform(get("/api/agent/status").header("Authorization", "Bearer " + requesterToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(false))
-                .andExpect(jsonPath("$.maxToolCalls").value(4));
+                .andExpect(jsonPath("$.maxToolCalls").value(0));
 
         String invoiceJson = """
                 {
@@ -216,6 +216,7 @@ class ApiWorkflowTest {
                 .andExpect(jsonPath("$.status").value("READY_FOR_REVIEW"))
                 .andExpect(jsonPath("$.agentRuns.length()").value(1))
                 .andExpect(jsonPath("$.agentRuns[0].status").value("DISABLED"))
+                .andExpect(jsonPath("$.agentRuns[0].deterministicSummary").isNotEmpty())
                 .andExpect(jsonPath("$.agentRuns[0].nextStep").value("HUMAN_REVIEW"))
                 .andExpect(jsonPath("$.events.length()").value(2));
     }

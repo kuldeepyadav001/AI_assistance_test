@@ -108,6 +108,7 @@ class InvoiceTriageServiceTest {
         assertEquals(AgentNextStep.NO_AUTOMATED_ACTION, recorded.nextStep());
         assertEquals("CASE_CHANGED_DURING_EXPLANATION", recorded.failureCode());
         assertNull(recorded.summary());
+        assertNull(recorded.deterministicSummary());
         assertEquals("AI_EXPLANATION_STALE", result.events().getLast().action());
     }
 
