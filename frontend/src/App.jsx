@@ -476,12 +476,12 @@ function AgentPanel({ item, status, statusError, busy, error, onExplain }) {
   const runs = [...(item.agentRuns || [])].reverse();
   const enabled = Boolean(status?.enabled);
   const statusLabel = status
-    ? (enabled ? 'LOCAL MODEL ENABLED' : 'DISABLED BY DEFAULT')
+    ? (enabled ? 'QWEN ENABLED' : 'AI NOT ACTIVE')
     : statusError ? 'STATUS UNKNOWN' : 'CHECKING STATUS';
   return (
     <section className="panel agent-panel">
       <div className="panel-heading">
-        <div><h2>AI explanation</h2><p>Optional, read-only assistance · deterministic checks remain authoritative</p></div>
+        <div><h2>AI explanation</h2><p>Qwen can explain the checks, but it cannot change them or decide the review.</p></div>
         <span className={`agent-status-chip ${status ? (enabled ? 'agent-enabled' : 'agent-disabled') : 'agent-unknown'}`}>
           {statusLabel}
         </span>
@@ -490,12 +490,12 @@ function AgentPanel({ item, status, statusError, busy, error, onExplain }) {
         <div className="agent-config-copy">
           {status ? <>
             <strong>{status.model}</strong>
-            <span>{enabled ? 'The local endpoint is configured; reachability is checked when requested.' : 'Enable the local provider to generate an explanation.'}</span>
+            <span>{enabled ? 'Qwen passed its startup check. If it stops responding, the case checks and review workflow remain available.' : 'Qwen is not active for this run. The AP workflow still works; restart with the Qwen launcher to try again.'}</span>
             <small>{status.provider} · Up to {status.maxModelCalls} model calls · {status.maxToolCalls} read calls · {status.maxToolRounds} rounds · {status.timeoutSeconds}s timeout</small>
           </> : <span>{statusError || 'Checking local AI configuration…'}</span>}
         </div>
-        <button type="button" className="secondary-button" onClick={() => onExplain(item.id)} disabled={busy}>
-          {busy ? 'Requesting…' : 'Request explanation'}
+        <button type="button" className="secondary-button" onClick={() => onExplain(item.id)} disabled={!enabled || busy}>
+          {busy ? 'Requesting…' : enabled ? 'Request explanation' : status ? 'Unavailable this run' : 'Checking AI…'}
         </button>
       </div>
       {statusError && <div className="inline-error agent-inline-error" role="alert">Could not load AI status: {statusError}</div>}
@@ -558,11 +558,11 @@ function CaseChatPanel({ item, status, statusError, onChat }) {
   return (
     <section className="panel case-chat-panel">
       <div className="panel-heading">
-        <div><h2>Case-scoped policy chat</h2><p>Only this case and retrieved synthetic guide passages · no tools or workflow actions</p></div>
-        <span className={`agent-status-chip ${enabled ? 'agent-enabled' : 'agent-disabled'}`}>{enabled ? 'LOCAL MODEL ENABLED' : 'DISABLED BY DEFAULT'}</span>
+        <div><h2>Case-scoped policy chat</h2><p>Ask about this case or the demo AP guide. Replies are read-only.</p></div>
+        <span className={`agent-status-chip ${enabled ? 'agent-enabled' : 'agent-disabled'}`}>{enabled ? 'QWEN ENABLED' : 'AI NOT ACTIVE'}</span>
       </div>
       <div className="chat-safety-note">Responses are read-only and must cite case evidence or the versioned synthetic guide. They cannot approve, post, pay, or email.</div>
-      {!enabled && <div className="chat-disabled-note" role="status">{statusError || 'Enable the optional local model to ask a question. The deterministic checks remain available above.'}</div>}
+      {!enabled && <div className="chat-disabled-note" role="status">{statusError || 'Qwen is not active for this run. You can still review the deterministic checks; restart with the Qwen launcher to retry.'}</div>}
       <div className="chat-transcript" aria-live="polite">
         {messages.map((message, index) => (
           <article className={`chat-message chat-${message.role}`} key={`${message.role}-${index}`}>

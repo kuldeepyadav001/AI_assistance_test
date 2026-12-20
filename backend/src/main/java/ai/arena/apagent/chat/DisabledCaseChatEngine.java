@@ -10,7 +10,7 @@ public class DisabledCaseChatEngine implements CaseChatEngine {
     @Override
     public CaseChatResponse respond(InvoiceCase invoiceCase, String question) {
         return new CaseChatResponse(CaseChatStatus.DISABLED,
-                "Case-scoped AI chat is disabled in this environment. The local model must be explicitly enabled; deterministic checks and human review remain available.",
+                "Qwen is not active for this run, so I can't answer with AI right now. The case checks and human review are still available; restart with the Qwen launcher to try again.",
                 null, null, null);
     }
 }

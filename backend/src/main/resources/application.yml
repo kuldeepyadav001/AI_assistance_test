@@ -25,7 +25,7 @@ spring:
         base-url: ${LLAMA_CPP_BASE_URL:http://127.0.0.1:8081/v1}
         api-key: ${LLAMA_CPP_API_KEY:}
         model: ${LLAMA_CPP_CHAT_MODEL:qwen2.5-3b-instruct-q4_k_m}
-        temperature: 0.1
+        temperature: 0.25
         max-tokens: 512
         timeout: ${AP_AGENT_AI_TIMEOUT_SECONDS:30}s
         max-retries: 0

@@ -18,7 +18,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps
 
 Replace `C:\path\to\your\Orion` with the actual Orion repository folder. If your model file is elsewhere, add `-ModelPath 'C:\actual\path\to\qwen.gguf'`.
 
-The script starts Qwen on `127.0.0.1:8081` with CPU-only inference, enables AI for the backend it launches, and uses the default `sandbox` profile unless you selected another Spring profile. Leave the model-server window and API terminal open. A successful startup says Qwen is ready and the backend is starting. If it fails, the launcher prints the failing script line and command.
+Every launcher run tries to start Qwen with CPU-only inference on a fresh loopback port; its health check determines whether the backend starts with AI enabled or disabled. It also creates a fresh per-run bearer token; the token is not printed or written to a file. If Qwen passes the check, the backend starts with AI enabled. If Qwen is missing or does not respond, the backend still starts with AI disabled; deterministic checks and human review continue to work. If Qwen stops responding after startup, that AI request reports unavailable, but case checks and status remain unchanged; restart the launcher to try again. The default profile is `sandbox` unless you selected another Spring profile. Leave the model-server window and API terminal open.
 
 ## 2. Start the UI
 
@@ -38,8 +38,8 @@ Not needed for the first run. The default `sandbox` profile keeps cases in memor
 
 ## 4. Quick checks
 
-- Explain on a synthetic case should return a run, not `AI_DISABLED`.
-- Stop the API and model by pressing Ctrl+C in the launcher terminal; the launcher cleans up its model process.
+- When Qwen passes its startup check, an explanation request should return a run. If startup falls back to no-AI mode, verify the deterministic checks and human-review workflow remain available.
+- Stop the API with Ctrl+C in the launcher terminal. The launcher stops only the Qwen process it started; it leaves other model processes alone.
 - Backend tests: `Set-Location .\backend; .\mvnw.cmd -q clean test`
 - Frontend build: `Set-Location .\frontend; npm run build`
 

@@ -44,6 +44,6 @@ public class DisabledCaseExplanationEngine implements CaseExplanationEngine {
     public AgentRun explain(InvoiceCase invoiceCase, String actor) {
         return new AgentRun(clock.instant(), actor, AgentRunStatus.DISABLED, "llama.cpp via Spring AI OpenAI-compatible API", model,
                 null, null, null, ExplanationPolicy.nextStepFor(invoiceCase.status()), 0, 0, null,
-                "AI_DISABLED", "Local model explanations are disabled in this environment. Deterministic checks remain authoritative.");
+                "AI_DISABLED", "Local Qwen is not active for this run. The AP case and deterministic checks are still available; restart with the Qwen launcher to try again.");
     }
 }

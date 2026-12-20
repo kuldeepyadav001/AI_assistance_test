@@ -92,7 +92,7 @@ Do not point this test at `ap_agent_demo` or any other database containing data 
 
 ## Optional local Qwen model
 
-The no-model `sandbox` run works without AI. For the local-model demo, the launcher uses Orion's Qwen GGUF through its `llama-server`; it does not add Orion UI or runtime features. It runs CPU-only, with no GPU offloading. Ollama is not configured in this project.
+The default Spring `sandbox` profile can run without AI. For the primary local-model demo, start the backend with the launcher: it tries to start Orion's Qwen through `llama-server` on every run, CPU-only, using a fresh loopback port and per-run bearer token. If Qwen passes its startup health check, AI is enabled; if not, the backend still starts in no-AI mode and the deterministic AP workflow remains available. If Qwen stops responding after startup, the AI request reports unavailable; case checks and status are unchanged, and human review remains available. Restart the launcher to try again. This uses only Orion's model/server; it does not add Orion UI or runtime features. Ollama is not configured in this project.
 
 From the repository root, stop any existing backend and run:
 
@@ -101,7 +101,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps
   -OrionRepo 'C:\path\to\your\Orion'
 ```
 
-Replace the example Orion directory with its actual location. The default model path is `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`; pass `-ModelPath 'C:\actual\path\to\qwen.gguf'` if yours differs. The launcher starts Qwen at `127.0.0.1:8081`, enables AI for the backend it starts, and leaves policy search lexical. Keep the launcher terminal open while using the UI. See [`LOCAL_RUN_CHECKLIST.md`](LOCAL_RUN_CHECKLIST.md) for the run order.
+Replace the example Orion directory with its actual location. The default model path is `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`; pass `-ModelPath 'C:\actual\path\to\qwen.gguf'` if yours differs. The launcher selects an available loopback port and creates a fresh bearer token for that run; neither token nor port needs to be configured manually. AI is enabled only after Qwen passes its health check; policy search remains lexical. Keep the launcher terminal open while using the UI. See [`LOCAL_RUN_CHECKLIST.md`](LOCAL_RUN_CHECKLIST.md) for the run order.
 
 BGE embedding inference is deferred, and PDF preview is optional; neither is required for this Qwen startup.
 
@@ -117,7 +117,7 @@ BGE embedding inference is deferred, and PDF preview is optional; neither is req
 
 The case detail UI offers:
 
-- **Policy chat:** only the selected case summary/relevant deterministic checks and small retrieved passages from the fictional guide are provided to the local model. Responses must use exact allowed citations. Unrelated/unsupported questions abstain. Direct requests to approve, reject, post, pay, send email, or change records are blocked. Chat is read-only, has no tools, is not persisted, and is disabled until local AI is enabled.
+- **Policy chat:** only the selected case summary/relevant deterministic checks and small retrieved passages from the fictional guide are provided to the local model. Responses must use exact allowed citations. Unrelated/unsupported questions abstain. Direct requests to approve, reject, post, pay, send email, or change records are blocked. Chat is read-only, has no tools, is not persisted, and is available only when Qwen passes the launcher's startup check.
 - **Text-PDF preview:** requester/reviewer must have access to the selected case. Uploads are limited to 2,000,000 bytes, five pages, and 25,000 extracted characters. Scanned/image-only PDFs, encrypted/invalid PDFs, and OCR are unsupported. The extracted text is a temporary human preview only: it is not stored, added to the policy corpus, sent to AI, used for triage, or attached to case history. Prompt-like document text is marked untrusted. Use synthetic PDFs only.
 
 ## HTTP surface
