@@ -44,19 +44,18 @@ Open **http://localhost:5173**. Sign in using the local requester/reviewer demo 
 
 ## 3. Optional: persistent local MongoDB
 
-Start MongoDB on `127.0.0.1:27017`. In the same terminal used to start the API, set:
+Start MongoDB on `127.0.0.1:27017`. For an editable local config file:
 
 ```powershell
+Copy-Item .\backend\application-local.properties.example .\backend\application-local.properties
+notepad .\backend\application-local.properties
+# Replace both demo-password placeholders and REPLACE_WITH_BASE64_SECRET.
 $env:SPRING_PROFILES_ACTIVE = 'local'
-$env:SPRING_DATA_MONGODB_URI = 'mongodb://127.0.0.1:27017/ap_agent_demo'
-$env:AP_AGENT_REQUESTER_PASSWORD = '<local requester password>'
-$env:AP_AGENT_REVIEWER_PASSWORD = '<local reviewer password>'
-$env:AP_AGENT_JWT_SECRET = '<Base64 secret with at least 32 decoded bytes>'
 Set-Location .\backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Do not point integration tests at `ap_agent_demo`; they use `ap_agent_demo_mongo_test`.
+The real `application-local.properties` is ignored by Git. It holds the Mongo URI, requester/reviewer passwords, and JWT secret. The corresponding environment-variable names are `SPRING_DATA_MONGODB_URI`, `AP_AGENT_REQUESTER_PASSWORD`, `AP_AGENT_REVIEWER_PASSWORD`, and `AP_AGENT_JWT_SECRET`. Do not point integration tests at `ap_agent_demo`; they use `ap_agent_demo_mongo_test`.
 
 ## 4. Optional: local Windows AI
 

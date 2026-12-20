@@ -1,0 +1,17 @@
+# Local-only profile values. Copy this file to application-local.properties and edit the values.
+# The real application-local.properties is ignored by Git; do not commit local secrets.
+# Activate the profile separately with: $env:SPRING_PROFILES_ACTIVE = 'local'
+
+# Maps from the environment variable SPRING_DATA_MONGODB_URI
+spring.data.mongodb.uri=mongodb://127.0.0.1:27017/ap_agent_demo
+
+# Maps from AP_AGENT_REQUESTER_PASSWORD and AP_AGENT_REVIEWER_PASSWORD
+ap-agent.demo-users.requester-password=REPLACE_WITH_LOCAL_REQUESTER_PASSWORD
+ap-agent.demo-users.reviewer-password=REPLACE_WITH_LOCAL_REVIEWER_PASSWORD
+
+# Maps from AP_AGENT_JWT_SECRET. Use Base64 for at least 32 random bytes.
+ap-agent.security.jwt-secret=REPLACE_WITH_BASE64_SECRET
+
+# Keep local model features disabled unless explicitly starting the local llama.cpp helper.
+ap-agent.ai.enabled=false
+ap-agent.rag.embedding-enabled=false

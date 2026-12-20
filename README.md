@@ -59,16 +59,27 @@ A requester can submit and view their own synthetic cases. A reviewer can see th
 
 The `local` profile uses the separate database `ap_agent_demo` (default URI `mongodb://127.0.0.1:27017/ap_agent_demo`). It requires locally supplied passwords and a Base64 JWT secret with at least 32 decoded bytes. Do not use or copy the old project's `server/.env`.
 
-PowerShell example:
+**Editable properties-file option (PowerShell):** copy `backend/application-local.properties.example` to `backend/application-local.properties`, replace the three `REPLACE_WITH_...` values, and save it. The real file is ignored by Git. It maps `SPRING_DATA_MONGODB_URI`, `AP_AGENT_REQUESTER_PASSWORD`, `AP_AGENT_REVIEWER_PASSWORD`, and `AP_AGENT_JWT_SECRET` to Spring properties. `SPRING_PROFILES_ACTIVE=local` must still be set in the shell:
 
 ```powershell
+Copy-Item .\backend\application-local.properties.example .\backend\application-local.properties
+notepad .\backend\application-local.properties
 $env:SPRING_PROFILES_ACTIVE = 'local'
-$env:AP_AGENT_JWT_SECRET = '<locally generated base64 secret, 32+ decoded bytes>'
-$env:AP_AGENT_REQUESTER_PASSWORD = '<local requester password>'
-$env:AP_AGENT_REVIEWER_PASSWORD = '<local reviewer password>'
 Set-Location .\backend
 .\mvnw.cmd spring-boot:run
 ```
+
+Generate a random Base64 secret in PowerShell and paste its output into the properties file:
+
+```powershell
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$bytes = New-Object byte[] 32
+$rng.GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
+$rng.Dispose()
+```
+
+Alternatively, set the four values as process environment variables, as in [`LOCAL_RUN_CHECKLIST.md`](LOCAL_RUN_CHECKLIST.md).
 
 The Mongo profile creates indexes and stores case versions, append-only events, idempotency digests, rule/catalog/tolerance snapshots, and the versioned synthetic policy chunks. The optional integration test uses and clears cases only in the separate `ap_agent_demo_mongo_test` database:
 

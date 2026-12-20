@@ -16,6 +16,7 @@ secrets/
 
 # Build outputs and installed dependencies
 backend/target/
+backend/application-local.properties
 frontend/node_modules/
 frontend/dist/
 
