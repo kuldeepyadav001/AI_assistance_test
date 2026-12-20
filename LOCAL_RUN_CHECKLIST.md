@@ -59,14 +59,30 @@ The real `application-local.properties` is ignored by Git. It holds the Mongo UR
 
 ## 4. Optional: local Windows AI
 
-Stop any API already using port `8080`. From the repository root:
+Stop any API already using port `8080`. The launcher sets up the model endpoint and starts the backend; the Mongo properties file does **not** set model paths.
+
+Default Orion locations it expects:
+
+- Server: `<OrionRepo>\src-tauri\binaries\llama-server-x86_64-pc-windows-msvc.exe`
+- Qwen GGUF: `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`
+- Optional BGE GGUF: `%APPDATA%\orion\models\bge-small-en-v1.5-q8_0.gguf`
+
+If Qwen is at the default model path, run from the repository root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
   -OrionRepo 'C:\path\to\Orion'
 ```
 
-The script starts the backend and local Qwen server; CPU is the default. Add `-EnablePolicyEmbeddings -EmbeddingModelPath 'C:\path\to\bge-small-en-v1.5-q8_0.gguf'` to start optional BGE retrieval. Live Windows model/GPU behavior is not yet verified; follow `PHASE4_DEVICE_VERIFICATION.md`.
+If either path is different, pass the actual paths explicitly:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
+  -LlamaServerExe 'C:\path\to\llama-server.exe' `
+  -ModelPath 'C:\path\to\qwen2.5-3b-instruct-q4_k_m.gguf'
+```
+
+For BGE, add `-EnablePolicyEmbeddings -EmbeddingModelPath 'C:\path\to\bge-small-en-v1.5-q8_0.gguf'`. CPU is the default. **This project launches llama.cpp `llama-server`, not Ollama; no Ollama-specific setup is currently present.** Live Windows model/GPU behavior is not yet verified; follow `PHASE4_DEVICE_VERIFICATION.md`.
 
 ## 5. Verify
 

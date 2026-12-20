@@ -92,7 +92,7 @@ Do not point this test at `ap_agent_demo` or any other database containing data 
 
 ## Optional local llama.cpp AI
 
-AI chat/explanations are off unless explicitly enabled. No models or server binaries are downloaded by the project. On Windows, the helper starts a loopback-only chat server with a fresh ephemeral bearer token and then runs the backend:
+AI chat/explanations are off unless explicitly enabled. No models or server binaries are downloaded by the project. The current helper is for llama.cpp `llama-server`, not Ollama; Ollama-specific wiring has not been added or verified. On Windows, the helper starts a loopback-only chat server with a fresh ephemeral bearer token and then runs the backend:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
