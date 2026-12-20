@@ -1,9 +1,9 @@
 package ai.arena.apagent.web;
 
-import ai.arena.apagent.cases.CaseNotFoundException;
-import ai.arena.apagent.cases.InvalidIdempotencyKeyException;
-import ai.arena.apagent.cases.WorkflowConflictException;
-import ai.arena.apagent.cases.WorkflowValidationException;
+import ai.arena.apagent.cases.domain.CaseNotFoundException;
+import ai.arena.apagent.cases.domain.InvalidIdempotencyKeyException;
+import ai.arena.apagent.cases.domain.WorkflowConflictException;
+import ai.arena.apagent.cases.domain.WorkflowValidationException;
 import ai.arena.apagent.documents.PdfExtractionException;
 import com.mongodb.MongoException;
 import jakarta.servlet.http.HttpServletRequest;

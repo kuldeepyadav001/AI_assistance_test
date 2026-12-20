@@ -1,7 +1,7 @@
 package ai.arena.apagent.triage;
 
-import ai.arena.apagent.cases.CaseStatus;
-import ai.arena.apagent.cases.RuleCheck;
+import ai.arena.apagent.cases.domain.CaseStatus;
+import ai.arena.apagent.cases.domain.RuleCheck;
 
 import java.util.List;
 

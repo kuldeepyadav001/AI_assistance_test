@@ -1,7 +1,7 @@
 package ai.arena.apagent.triage;
 
-import ai.arena.apagent.cases.CaseStatus;
-import ai.arena.apagent.cases.InvoiceSubmissionRequest;
+import ai.arena.apagent.cases.domain.CaseStatus;
+import ai.arena.apagent.cases.api.InvoiceSubmissionRequest;
 import ai.arena.apagent.finance.SyntheticFinanceCatalog;
 import org.junit.jupiter.api.Test;
 

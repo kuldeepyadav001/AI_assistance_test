@@ -1,6 +1,6 @@
 package ai.arena.apagent.documents;
 
-import ai.arena.apagent.cases.InvoiceTriageService;
+import ai.arena.apagent.cases.application.InvoiceTriageService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PathVariable;

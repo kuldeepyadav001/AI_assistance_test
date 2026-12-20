@@ -1,6 +1,6 @@
 package ai.arena.apagent.triage;
 
-import ai.arena.apagent.cases.CaseStatus;
+import ai.arena.apagent.cases.domain.CaseStatus;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

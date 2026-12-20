@@ -1,7 +1,7 @@
 package ai.arena.apagent.documents;
 
-import ai.arena.apagent.cases.CaseNotFoundException;
-import ai.arena.apagent.cases.InvoiceTriageService;
+import ai.arena.apagent.cases.domain.CaseNotFoundException;
+import ai.arena.apagent.cases.application.InvoiceTriageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

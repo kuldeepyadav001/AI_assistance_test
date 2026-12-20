@@ -1,10 +1,10 @@
 package ai.arena.apagent.triage;
 
-import ai.arena.apagent.cases.CaseStatus;
-import ai.arena.apagent.cases.CheckOutcome;
-import ai.arena.apagent.cases.InvoiceLineRequest;
-import ai.arena.apagent.cases.InvoiceSubmissionRequest;
-import ai.arena.apagent.cases.RuleCheck;
+import ai.arena.apagent.cases.domain.CaseStatus;
+import ai.arena.apagent.cases.domain.CheckOutcome;
+import ai.arena.apagent.cases.api.InvoiceLineRequest;
+import ai.arena.apagent.cases.api.InvoiceSubmissionRequest;
+import ai.arena.apagent.cases.domain.RuleCheck;
 import ai.arena.apagent.finance.FinanceCatalog;
 import ai.arena.apagent.finance.PurchaseOrder;
 import ai.arena.apagent.finance.PurchaseOrderLine;
