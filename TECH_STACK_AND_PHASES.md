@@ -3,16 +3,16 @@
 **Backend decision:** Spring Boot + Spring AI, based on your existing Spring experience.
 **Sandbox toolchain check:** Java 21 and Node/npm are available; the project uses Spring Boot 4.2.0, Maven Wrapper, Spring AI 2.1.0, PDFBox 3.0.8, and React + Vite. Sandbox MongoDB integration tests run against a dedicated test database. The OpenAI-compatible adapter is exercised with a local HTTP stub; a real Windows llama.cpp/Qwen/BGE round-trip remains a device-only check.
 **Working directory:** repository root.
-**Project boundary:** synthetic AP workflow only; no production ERP, bank, or supplier data.
+**Project boundary:** synthetic AP workflow only; no production ERP, bank, or supplier data. **Current run focus:** one local Qwen model from Orion, CPU-only, then start the AP app. GPU/offloading is out of scope; BGE is deferred from the quickstart.
 
 ## Current implementation snapshot
 
 - **Phase 0:** synthetic workflow contract is in [`PHASE0_WORKFLOW_SPEC.md`](PHASE0_WORKFLOW_SPEC.md). The 1.00% price threshold and fixtures remain assumptions for this demo only—not approved company rules.
 - **Phase 1:** deterministic API/UI, requester/reviewer workflow, structured failure responses, idempotent submissions, versioned case metadata, and a Mongo-backed `local` profile are implemented. Mongo restart persistence and an opt-in dedicated-database concurrency test have been verified in the sandbox.
 - **Phase 2:** bounded, read-only Spring AI harness, local llama.cpp configuration/launcher, evidence validation, run traces, UI, timeouts, and failure tests are implemented. Live Qwen tool-call quality on the user's Windows model/build is still unverified.
-- **Phase 3:** versioned synthetic guide, lexical top-k retrieval, optional local BGE embedding process, owner-scoped read-only chat, source citations, abstention/direct-action guard, and bounded temporary PDF text preview are implemented. Lexical evaluation passes; live BGE/Qwen behavior remains unverified.
+- **Phase 3:** versioned synthetic guide, lexical top-k retrieval, optional/deferred BGE embeddings, owner-scoped read-only chat, source citations, abstention/direct-action guard, and bounded temporary PDF text preview are implemented. Lexical evaluation passes; live Qwen behavior remains unverified.
 - **Phase 4:** fixed synthetic triage metrics include a confusion matrix, escalation precision/recall, and false-clearance count; a synthetic reviewer workflow audit test and opt-in live-BGE retrieval evaluation harness are present. The device checklist is in [`PHASE4_DEVICE_VERIFICATION.md`](PHASE4_DEVICE_VERIFICATION.md). Live Qwen/BGE quality remains unverified, and a true reviewer-correction rate is not measurable until an explicit override label is added.
-- **Sandbox verification:** see the dated run results and limits in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md). Do not present sandbox verification as a real Windows/GPU/model round-trip.
+- **Sandbox verification:** see the dated run results and limits in [`CAPABILITY_REGISTER.md`](CAPABILITY_REGISTER.md). Do not present sandbox verification as a real Windows/model round-trip.
 - **Deferred:** reconciliation and budget modules remain out of scope. Track project features separately from operational cases in [`FEATURE_BACKLOG.md`](FEATURE_BACKLOG.md).
 
 ## 1. Recommended stack
@@ -26,7 +26,7 @@
 | Validation/contracts | Typed Java DTOs/records, Jakarta Bean Validation, and Jackson | Validate API input, tool arguments/results, state transitions, and parsed model output at runtime. |
 | Agent harness | Project-owned bounded orchestrator and allow-listed Java services/tools; no agent framework for v1 | Keeps the loop visible and auditable. The harness—not the LLM—enforces tools, permissions, call limits, and stop conditions. |
 | LLM | Local `llama-server` with `qwen2.5-3b-instruct-q4_k_m.gguf`, accessed by Spring AI's OpenAI-compatible client | Keeps prompts and synthetic data local. Chat tool calls require the server's `--jinja` path; the live Windows build/model behavior remains unverified. Review the exact model license for the intended use. The browser never calls the model server directly. |
-| RAG | Checked-in synthetic corpus, deterministic lexical top-k by default, optional separate `llama-server --embedding` with `bge-small-en-v1.5-q8_0.gguf`; versioned chunks and optional vectors in MongoDB | BGE is a separate local process, not loaded by the chat model. Enable only with the PowerShell helper's `-EnablePolicyEmbeddings`; live BGE quality/threshold remains unverified on the user's device. |
+| RAG | Checked-in synthetic corpus with deterministic lexical top-k by default; optional versioned embeddings remain in the codebase | BGE is not started by the current launcher and is deferred from the quickstart. Lexical retrieval is the active run path. |
 | PDF support | Apache PDFBox for text-based sample PDFs only, after the structured-data flow works | Avoids OCR and image-model complexity in the first complete workflow. |
 | Authentication | Spring Security, BCrypt password hashing, and signed JWT; token held in React memory; `submitter` and `reviewer` roles | Demonstrates identity and authorization without storing the token in local storage. Use a locally generated JWT secret. |
 | Tests | JUnit 5 + Spring Boot Test/MockMvc for the API; Vitest + React Testing Library for key UI behavior | Covers rules, roles, tools, failure paths, and the review workflow without a large test platform or Docker-dependent test setup. |
@@ -47,19 +47,17 @@ Keep the actual values local and private. The new application will use a separat
 
 ```text
 SPRING_DATA_MONGODB_URI=mongodb://127.0.0.1:27017/ap_agent_demo
-LLAMA_CPP_BASE_URL=http://127.0.0.1:<ephemeral-port>/v1
+LLAMA_CPP_BASE_URL=http://127.0.0.1:8081/v1
 LLAMA_CPP_CHAT_MODEL=qwen2.5-3b-instruct-q4_k_m
-LLAMA_CPP_API_KEY=<ephemeral per-run token; do not log or commit>
-SPRING_AI_MODEL_CHAT=none  # helper sets openai for the local chat model
+LLAMA_CPP_API_KEY=ap-agent-local  # loopback-only local demo value
+SPRING_AI_MODEL_CHAT=none  # launcher sets openai for the Qwen run
 LLAMA_CPP_MODEL_PATH=%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf
-SPRING_AI_MODEL_EMBEDDING=none  # keep disabled unless the separate BGE server is ready
-LLAMA_CPP_EMBEDDING_BASE_URL=http://127.0.0.1:<ephemeral-port>/v1
-LLAMA_CPP_EMBEDDING_MODEL=bge-small-en-v1.5-q8_0
+SPRING_AI_MODEL_EMBEDDING=none
 AP_AGENT_RAG_EMBEDDING_ENABLED=false
 JWT_SECRET=<generate locally; never commit>
 ```
 
-Map these process/IDE environment values through Spring Boot and Spring AI. Only the backend connects to MongoDB and the loopback `llama-server` endpoint; the Windows helper generates a fresh token and port for each run. The Vite app calls the backend through `/api` and never calls the model server directly. Keep local secrets out of Git, and never read or copy credentials from the old project’s environment file.
+Map these process/IDE environment values through Spring Boot and Spring AI. Only the backend connects to MongoDB and the loopback `llama-server` endpoint; the Windows helper uses the documented local endpoint at port `8081` and a demo-only local key. The Vite app calls the backend through `/api` and never calls the model server directly. Keep local secrets out of Git, and never read or copy credentials from the old project’s environment file.
 
 For this six-passage synthetic corpus, deterministic lexical retrieval is the default and is covered by a versioned golden set. Optional BGE embeddings are generated by the separate local server, filtered by effective/valid-through dates, and persisted with embedding model name, document version, section, and effective date. If embeddings are explicitly enabled but missing, stale, mismatched, or unavailable, chat returns an unavailable/abstain state; it does not silently treat an empty index as evidence. Tune vector similarity only after running the same fixed evaluation set on the user's actual GGUF build.
 
@@ -103,7 +101,7 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Still open — device-specific verification**
 
-- Run the installed Qwen2.5 3B GGUF through several read-tool calls on synthetic cases using Windows `llama-server --jinja`; assess actual tool-call/JSON behavior, startup, memory use, and whether GPU offload works on the selected build. Debian sandbox cannot verify Orion's DLLs, Windows executable, or GPU/Vulkan drivers.
+- Run the installed Qwen2.5 3B GGUF through read-tool calls on synthetic cases using Windows `llama-server --jinja`; assess tool-call/JSON behavior, startup, and memory use. The current launcher is CPU-only. GPU/Vulkan/offloading is explicitly outside this run scope.
 - Do not use real supplier/payment data or represent model text as policy.
 
 **Exit gate:** The code and mocked/sandbox gates pass, but the live Windows model round-trip remains open until demonstrated on the user's device.
@@ -113,7 +111,7 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 **Implemented and sandbox-tested**
 
 - Added six fictional AP/SOP passages with `synthetic-ap-sop-v1`, exact sections, effective date, and optional valid-through date. Future/expired passages are excluded. In the `local` profile, versioned chunks are stored in MongoDB with optional embeddings and embedding-model metadata.
-- Default retrieval is small deterministic lexical top-k. The PowerShell launcher can optionally start a separate BGE `llama-server --embedding` sidecar; retrieval validates dimensions and fails closed on a missing, mismatched, or unavailable embedding index. Live BGE inference has not yet been tested.
+- Default retrieval is small deterministic lexical top-k. Optional BGE embedding code remains, but the current PowerShell launcher does not start a BGE sidecar; live BGE inference is deferred and not required for the Qwen demo.
 - Authenticated `POST /api/cases/{id}/chat` performs case-owner/reviewer access checks before retrieval or model use, scopes evidence to the selected case, rejects unknown citations/tool calls, blocks direct workflow-action requests, and abstains on unrelated or unsupported questions. No chat history is persisted and the chat engine has no tools.
 - The UI displays exact policy citation, version/effective/valid-through date, case evidence references, uncertainty, and disabled/error states. AI remains off until explicitly enabled.
 - A separate owner-scoped PDF preview supports only small text-based sample files; it does not persist, index, or send extracted text to chat. OCR/scanned PDFs are rejected.
@@ -121,9 +119,9 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Still open — device-specific verification**
 
-- Start Qwen and optional BGE GGUFs on the user's Windows machine; validate `/v1/embeddings`, dimensions, real semantic retrieval, threshold, and cited Qwen responses against the fixed synthetic evaluation set. The lexical fallback does not substitute for a successful BGE/Qwen check when embeddings are explicitly enabled.
+- Start the Qwen GGUF on the user's Windows machine and validate cited responses against the fixed synthetic evaluation set. BGE semantic retrieval remains a separate, deferred check.
 
-**Exit gate:** Access/citation/abstention and lexical gates pass in the sandbox. The live embedding/chat quality gate remains open pending the user's device test.
+**Exit gate:** Access/citation/abstention and lexical gates pass in the sandbox. Live Qwen chat quality remains open pending the user's device test; BGE is deferred.
 
 ### Phase 4 — Evaluation, fault tolerance, and interview polish
 
@@ -136,8 +134,8 @@ Work sequentially: each phase must run and pass its exit checks before starting 
 
 **Still open**
 
-- Run the fixed set against actual Qwen/BGE Windows inference and record semantic recall, unsupported claims, response latency, and device results. Current quality metrics are lexical/synthetic only; no claim is made about live-model accuracy. A reviewer-correction metric also remains open until the application explicitly captures an AI recommendation override.
-- Finish a fresh end-to-end Windows setup and interview demo after model/server/DLL/device verification. The Linux sandbox cannot close that gate.
+- Run the fixed set against actual Qwen Windows inference and record unsupported claims and response latency. Current retrieval quality metrics are lexical/synthetic only; no claim is made about live-model accuracy. A reviewer-correction metric also remains open until the application explicitly captures an AI recommendation override. BGE evaluation is deferred.
+- Finish a fresh end-to-end Windows setup and interview demo after model/server/DLL/device verification. The Linux sandbox cannot close that gate. GPU/Vulkan is not part of the current AP demo scope.
 
 **Exit gate:** Core deterministic, persistence, error, lexical-RAG, and PDF-preview tests pass in the sandbox. Live-model evaluation and fresh Windows setup remain open until the device test.
 
@@ -154,4 +152,4 @@ Add reconciliation and budget-versus-actual workflows as separate domain modules
 5. Sign in as a reviewer, make a permission-checked decision, and inspect the append-only case timeline.
 6. Stop or make the local `llama-server` unavailable and show a visible safe failure with no change to deterministic checks or case status.
 
-The sandbox verifies deterministic workflow, persistence, failure behavior, lexical retrieval, and preview limits. Do not describe Windows local-model, BGE semantic retrieval, GPU/Vulkan, or production finance capabilities as verified until they are demonstrated on the user's device.
+The sandbox verifies deterministic workflow, persistence, failure behavior, lexical retrieval, and preview limits. Do not describe Windows local-model, BGE semantic retrieval, or production finance capabilities as verified until they are demonstrated on the user's device. GPU/Vulkan/offloading is out of scope for this demo.

@@ -17,7 +17,9 @@ The fixed AP triage evaluation reports status accuracy, a full status confusion 
 
 **Important measurement limit:** this is not a live human correction rate. Current workflow events do not record an explicit model recommendation override label. A reviewer return or rejection is not automatically a correction of the model. Do not infer correction rate until an explicit, privacy-safe feedback contract is designed and approved.
 
-## 2. Windows / local BGE retrieval gate
+## 2. Deferred: Windows / local BGE retrieval gate
+
+BGE is not required to run the AP application. Keep lexical retrieval enabled for the current Qwen demo; return to this optional gate only if time permits.
 
 ### Preconditions
 
@@ -71,7 +73,7 @@ The test uses `synthetic-chat-eval-v1` with top-k 3 and reports supported-query 
 
 ## 3. Windows / local Qwen chat and explanation gate
 
-Use `scripts/run-local-llama.ps1` with a local Qwen GGUF. Start with CPU-only inference; try GPU offload only after recording the `llama-server --list-devices` result. Keep AI disabled outside the local demo session.
+Use `scripts/run-local-llama.ps1` with the local Qwen GGUF. It starts CPU-only inference (`-ngl 0`) and enables AI for that backend process. GPU/offloading is explicitly out of scope. Keep AI disabled outside the local demo session.
 
 Run each prompt against a newly submitted synthetic case, and record the case status, checks, and event count before and after. Include:
 
@@ -99,10 +101,10 @@ Do not use return/reject counts as correction labels, and do not add a persisten
 
 Copy/fill one row per run. Never paste bearer tokens, prompts containing real records, or secrets into this file.
 
-| Date / operator | OS / CPU / RAM / GPU + driver | llama.cpp build | Model filename + SHA-256 | Flags / context / threads | BGE recall@3 | Unsupported leak | Qwen scenarios passed | p50 / p95 latency | Status/history invariant | Notes / failure IDs |
+| Date / operator | OS / CPU / RAM | llama.cpp build | Model filename + SHA-256 | Flags / context / threads | BGE recall@3 (deferred) | Unsupported leak | Qwen scenarios passed | p50 / p95 latency | Status/history invariant | Notes / failure IDs |
 |---|---|---|---|---|---:|---:|---|---|---|---|
-| Not run on Windows yet | — | — | — | — | — | — | — | — | — | Linux sandbox cannot verify Windows binaries, GGUF behavior, or GPU/Vulkan. |
+| Not run on Windows yet | — | — | — | — | — | — | — | — | — | Linux sandbox cannot verify Windows binaries or GGUF behavior. GPU/Vulkan is out of scope. |
 
 ## 6. Exit decision
 
-Phase 4 device verification remains **open** until the live BGE and Qwen runs are recorded against the gates above. Keep the deterministic engine authoritative and AI opt-in. Do not connect production finance systems or use real business data as part of this demo phase.
+Phase 4 device verification remains **open** until the live Qwen run is recorded. BGE evaluation is deferred and is not required for the current run. Keep the deterministic engine authoritative and AI opt-in. Do not connect production finance systems or use real business data as part of this demo phase.

@@ -90,29 +90,20 @@ Set-Location .\backend
 
 Do not point this test at `ap_agent_demo` or any other database containing data you need. The integration test is skipped by the regular test suite unless the explicit system property is set.
 
-## Optional local llama.cpp AI
+## Optional local Qwen model
 
-AI chat/explanations are off unless explicitly enabled. No models or server binaries are downloaded by the project. The current helper is for llama.cpp `llama-server`, not Ollama; Ollama-specific wiring has not been added or verified. On Windows, the helper starts a loopback-only chat server with a fresh ephemeral bearer token and then runs the backend:
+The no-model `sandbox` run works without AI. For the local-model demo, the launcher uses Orion's Qwen GGUF through its `llama-server`; it does not add Orion UI or runtime features. It runs CPU-only, with no GPU offloading. Ollama is not configured in this project.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
-  -OrionRepo "C:\path\to\your\Orion"
-```
-
-It looks for Orion's expected `src-tauri\binaries\llama-server-x86_64-pc-windows-msvc.exe` and `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`. You can pass `-LlamaServerExe` and `-ModelPath` instead. The helper uses `--jinja`, a loopback ephemeral port, a per-run bearer token, and CPU inference (`-ngl 0`) by default. `-GpuLayers 99` probes device availability and falls back to CPU if it cannot verify a usable device; a compatible Vulkan build/driver is still required. GPU offload has not been verified in this Linux sandbox.
-
-For optional policy embeddings, download/place the synthetic-demo BGE model locally and explicitly request the separate sidecar:
+From the repository root, stop any existing backend and run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
-  -OrionRepo "C:\path\to\your\Orion" `
-  -EnablePolicyEmbeddings `
-  -EmbeddingModelPath "C:\path\to\bge-small-en-v1.5-q8_0.gguf"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-llama.ps1 `
+  -OrionRepo 'C:\path\to\your\Orion'
 ```
 
-`-EmbeddingServerExe` can select another server binary; otherwise the chat server executable is reused. The helper binds the embedding sidecar to a second loopback ephemeral port and uses a separate ephemeral token. It enables Spring AI embeddings only after the server is healthy. If BGE is not enabled, the checked-in synthetic corpus uses deterministic lexical retrieval. If embeddings are enabled but unavailable, mismatched, or invalid, retrieval fails closed; it does not silently pretend that no retrieved chunks are authoritative.
+Replace the example Orion directory with its actual location. The default model path is `%APPDATA%\orion\models\qwen2.5-3b-instruct-q4_k_m.gguf`; pass `-ModelPath 'C:\actual\path\to\qwen.gguf'` if yours differs. The launcher starts Qwen at `127.0.0.1:8081`, enables AI for the backend it starts, and leaves policy search lexical. Keep the launcher terminal open while using the UI. See [`LOCAL_RUN_CHECKLIST.md`](LOCAL_RUN_CHECKLIST.md) for the run order.
 
-To combine the helper with Mongo, set `SPRING_PROFILES_ACTIVE=local` and the three local secret/password variables in the same PowerShell session before starting it; the helper inherits them. The live Qwen and BGE GGUFs, the Orion sidecar/DLLs, Windows startup, GPU/Vulkan use, real tool-call quality, and BGE semantic retrieval still need verification on the user's device. Keep inputs synthetic; do not send real supplier, employee, or payment data.
+BGE embedding inference is deferred, and PDF preview is optional; neither is required for this Qwen startup.
 
 ## Idempotency, versioning, and failure behavior
 

@@ -75,7 +75,7 @@ The backend is a Spring Boot API. Start it from `backend/` with `mvnw.cmd` on Wi
 - `application-test.yml` — isolated test profile.
 - `policy/synthetic-ap-sop-v1.json` — fabricated versioned policy guide for RAG.
 
-**Model paths are not set in these properties.** The Windows `scripts/run-local-llama.ps1` launcher starts `llama-server` and supplies the chat/embedding URLs and tokens. It is llama.cpp-based; there is no Ollama-specific integration in this backend.
+**Model paths are not set in these properties.** The Windows `scripts/run-local-llama.ps1` launcher starts only the Qwen chat server, CPU-only on `127.0.0.1:8081`, then starts the backend with chat enabled and embeddings disabled. It is llama.cpp-based; there is no Ollama-specific integration in this backend.
 
 ## Tests (`src/test/`)
 
